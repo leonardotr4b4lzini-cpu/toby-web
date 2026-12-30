@@ -1,0 +1,2 @@
+{ "name": "Toby", "short_name": "Toby", "description": "Assistente personale che gira tutto dentro il telefono", "lang": "it", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#05060b", "theme_color": "#05060b",
+  "icons": [ { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" } ] }

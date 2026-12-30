@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toby</title>
+<meta name="description" content="Toby, assistente personale che gira tutto dentro il telefono.">
+<!-- Internet serve solo per scaricare i modelli (Hugging Face). Tutto il resto e' vietato. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#07080f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Toby">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" sizes="180x180" href="icone/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icone/icona-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/toby.css">
+</head>
+<body data-theme="saggio" data-mode="scuro" data-accent="tema" data-view="chat">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4.2l2 2.5H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z"/></symbol>
+  <symbol id="i-core" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="3.8"/><ellipse cx="12" cy="12" rx="3.8" ry="9"/></symbol>
+  <symbol id="i-act" viewBox="0 0 24 24"><path d="M3 12.5h4l2.5-7 4.5 13 2.5-6H21"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5V3.5M8 7l4-3.8L16 7M7 11H5.5v9.5h13V11H17"/></symbol>
+</svg>
+<div class="splash" id="splash" aria-hidden="true"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><g class="ring"><circle class="orbit" cx="32" cy="32" r="28"/><circle class="sat" cx="32" cy="4" r="3.4"/></g><rect class="face" x="12" y="19" width="40" height="28" rx="14"/><g class="eyes"><rect x="22" y="27" width="5.5" height="9" rx="2.75"/><rect x="36.5" y="27" width="5.5" height="9" rx="2.75"/></g><path class="mouth" d="M27 40.5q5 3.5 10 0"/></svg><div class="splash-name">TOBY</div><div class="splash-sub">assistente portatile</div><div class="splash-bar"></div></div>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="app">
+  <header>
+    <div class="brand"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><g class="ring"><circle class="orbit" cx="32" cy="32" r="28"/><circle class="sat" cx="32" cy="4" r="3.4"/></g><rect class="face" x="12" y="19" width="40" height="28" rx="14"/><g class="eyes"><rect x="22" y="27" width="5.5" height="9" rx="2.75"/><rect x="36.5" y="27" width="5.5" height="9" rx="2.75"/></g><path class="mouth" d="M27 40.5q5 3.5 10 0"/></svg>Toby <small id="ver">S8</small></div>
+    <span class="chip" id="chipStato"><span class="dot" id="dotServer"></span><span id="chipServer">avvio…</span></span>
+    <button class="chip folder" id="btnFolder" type="button" title="I file di Toby"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span id="folderName">File</span></button>
+    <div class="spacer"></div>
+    <button class="chip mode" id="btnMode" type="button"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg><span class="hide-mobile">Scuro</span></button>
+    <button class="chip mode only-mobile" id="btnMore" type="button" aria-expanded="false" aria-controls="extra" aria-label="Tema, colore e voce"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg></button>
+    <div class="extra" id="extra">
+      <label class="chip">Tema
+        <select id="theme" aria-label="Tema grafico"><option value="saggio">Saggio</option><option value="hud">HUD</option><option value="amico">Amico</option></select>
+      </label>
+      <label class="chip"><span>Colore</span><span class="swatch" id="swatch" aria-hidden="true"></span>
+        <select id="accent" aria-label="Colore principale">
+          <option value="tema">del tema</option><option value="viola">Viola</option><option value="blu">Blu</option><option value="ciano">Ciano</option><option value="verde">Verde</option><option value="lime">Lime</option><option value="giallo">Giallo</option><option value="arancio">Arancio</option><option value="rosso">Rosso</option><option value="rosa">Rosa</option><option value="custom">Scegli tu…</option>
+        </select>
+        <input type="color" id="accentCustom" aria-label="Colore personalizzato" hidden>
+      </label>
+      <button id="btnVoice" type="button" title="Leggi ad alta voce le risposte con le voci del telefono"><svg class="ico" aria-hidden="true"><use href="#i-mute"/></svg><span>Voce</span></button>
+    </div>
+  </header>
+
+  <section class="panel left" aria-label="Stato di Toby">
+    <h2>Nucleo</h2>
+    <div class="core-home" id="coreHome">
+      <div class="core-wrap" id="coreWrap" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Nucleo di Toby: trascinalo per farlo girare, toccalo per il pannello rapido">
+        <canvas id="core3d" aria-hidden="true"></canvas>
+        <canvas id="core" aria-hidden="true"></canvas>
+        <div class="core-tip" id="coreTip" aria-hidden="true"></div>
+        <div class="core-label"><div class="name">TOBY</div><div class="state" id="coreState">in attesa</div></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Modello</span><span id="stModel">–</span></div>
+      <div class="stat"><span>Modalità</span><span id="stMode">telefono</span></div>
+      <div class="stat"><span>Voce</span><span id="stVoice">–</span></div>
+      <div class="stat"><span>File</span><span id="stFolder">–</span></div>
+      <div class="stat"><span>Memoria</span><span id="stMem">–</span></div>
+      <div class="stat"><span>Ultima risposta</span><span id="stTime">–</span></div>
+    </div>
+  </section>
+
+  <div class="core-pop" id="corePop" role="dialog" aria-label="Pannello rapido del Nucleo" hidden>
+    <h4>Toby <span id="cpState">in attesa</span></h4>
+    <dl>
+      <dt>Modello</dt><dd id="cpModel">–</dd>
+      <dt>Ultima risposta</dt><dd id="cpTime">–</dd>
+      <dt>Memoria</dt><dd id="cpMem">–</dd>
+      <dt id="cpSkyK">Oggi</dt><dd id="cpSky">–</dd>
+    </dl>
+    <div class="acts">
+      <button type="button" id="cpRead">Rileggi a voce</button>
+      <button type="button" id="cpCopy">Copia risposta</button>
+      <button type="button" id="cpTheme">Cambia tema</button>
+      <button type="button" id="cpWrite">Scrivi a Toby</button>
+      <button type="button" id="cpFx" hidden>Nucleo 3D</button>
+    </div>
+    <p class="hint">Trascina il Nucleo per farlo girare</p>
+  </div>
+
+  <section class="panel chat" aria-label="Conversazione">
+    <h2>Conversazione</h2>
+    <div class="banner" id="banner"><div class="b-text"><span class="b-kick" id="bKick"></span><span class="b-title" id="bTitle"></span><span class="b-meta" id="bMeta"><canvas id="bMoon" width="44" height="44" aria-hidden="true"></canvas><span id="bMoonTxt"></span></span></div><div class="core-dock" id="coreDock"></div></div>
+    <div class="face-wrap" id="faceWrap" title="Accarezzami!"><canvas id="face" aria-hidden="true"></canvas></div>
+    <div id="log" role="log" aria-live="polite">
+      <div class="thinking" id="thinking" aria-label="Toby sta pensando"><i></i><i></i><i></i></div>
+    </div>
+    <div class="doing" id="doing" role="status" hidden><span class="spin" aria-hidden="true"></span><span id="doingText">Sto pensando…</span><span id="doingTime"></span></div>
+    <button class="to-bottom" id="toBottom" type="button" tabindex="-1" aria-label="Vai agli ultimi messaggi"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>nuovi messaggi</button>
+    <form class="composer" id="composer">
+      <textarea id="input" rows="1" placeholder="Scrivi a Toby…" aria-label="Messaggio" enterkeyhint="send" autocomplete="off"></textarea>
+      <button class="primary" id="send" type="submit"><svg class="ico" aria-hidden="true"><use href="#i-send"/></svg><span>Invia</span></button>
+    </form>
+  </section>
+
+  <aside class="side">
+    <section class="panel act-panel" aria-label="Attività di Toby">
+      <h2>Attività <span class="live" id="actLive" hidden>● al lavoro</span></h2>
+      <div id="activity"><div class="empty">Qui vedi passo per passo cosa fa Toby.</div></div>
+    </section>
+    <section class="panel tabs-panel">
+      <div class="tabs" role="tablist" aria-label="Modelli, abilità e comandi">
+        <button type="button" role="tab" id="tabModels" data-pane="paneModels" aria-controls="paneModels">Modelli</button>
+        <button type="button" role="tab" id="tabAbil" data-pane="paneAbil" aria-controls="paneAbil">Abilità</button>
+        <button type="button" role="tab" id="tabQuick" data-pane="paneQuick" aria-controls="paneQuick">Comandi</button>
+        <span class="tab-ink" id="tabInk" aria-hidden="true"></span>
+      </div>
+      <div class="pane" id="paneModels" role="tabpanel" aria-labelledby="tabModels"><div class="models" id="models"></div></div>
+      <div class="pane" id="paneAbil" role="tabpanel" aria-labelledby="tabAbil" hidden><div class="abil" id="abilList"></div></div>
+      <div class="pane" id="paneQuick" role="tabpanel" aria-labelledby="tabQuick" hidden>
+        <div class="quick">
+          <button type="button" data-text="Mostrami i file">File</button>
+          <button type="button" data-cmd="/memoria clear">Nuova chat</button>
+          <button type="button" data-cmd="/memoria">Memoria</button>
+          <button type="button" data-cmd="/note">Ricordi</button>
+          <button type="button" data-cmd="/config">Config</button>
+          <button type="button" data-cmd="/backup">Backup</button>
+          <button type="button" data-cmd="/log">Log</button>
+          <button type="button" data-cmd="/modello auto">Auto</button>
+          <button type="button" data-cmd="/help">Aiuto</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <nav class="barra" id="barra" aria-label="Sezioni di Toby">
+    <button type="button" data-view="chat"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg>Chat</button>
+    <button type="button" data-view="nucleo"><svg class="ico" aria-hidden="true"><use href="#i-core"/></svg>Nucleo</button>
+    <button type="button" data-view="attivita"><svg class="ico" aria-hidden="true"><use href="#i-act"/></svg>Attività</button>
+    <button type="button" data-view="schede"><svg class="ico" aria-hidden="true"><use href="#i-chip"/></svg>Modelli</button>
+  </nav>
+</div>
+
+<div class="statusbar" id="statusbar" aria-hidden="true"><span class="sb-rec">REC</span><span id="sbClock"></span><span id="sbModel"></span><span id="sbState"></span><span id="sbBackend"></span><span>TOBY//S8</span></div>
+
+<dialog id="confirm" aria-labelledby="confirmTitle">
+  <h3 id="confirmTitle">Conferma richiesta</h3>
+  <p id="confirmText"></p>
+  <div class="row"><button id="confirmNo" type="button">No</button><button class="primary" id="confirmYes" type="button">Sì, procedi</button></div>
+</dialog>
+<dialog id="folders" aria-labelledby="foldersTitle">
+  <button class="xclose" id="fClose" type="button" aria-label="Chiudi">✕</button>
+  <h3 id="foldersTitle">File di Toby</h3>
+  <p class="hint">Restano nel telefono. Quelli eliminati vanno nell'Archivio.</p>
+  <div class="fbar"><button id="fNew" type="button">＋ Nuovo</button><label class="filebtn">Importa<input type="file" id="fImport" multiple hidden></label><button id="fBackup" type="button">Copia di sicurezza</button><label class="filebtn">Ripristina<input type="file" id="fRestore" accept=".json,application/json" hidden></label></div>
+  <ul class="flist" id="fList" aria-label="File"></ul>
+  <p id="fReason" role="status"></p>
+</dialog>
+<dialog id="fileDlg" aria-labelledby="fileTitle">
+  <button class="xclose" id="fileClose" type="button" aria-label="Chiudi">✕</button>
+  <h3 id="fileTitle">File</h3>
+  <input id="fileName" maxlength="100" placeholder="Nome, es. spesa.txt" aria-label="Nome del file" autocapitalize="off" autocomplete="off">
+  <textarea id="fileText" aria-label="Contenuto del file" rows="12"></textarea>
+  <p id="fileReason" role="status"></p>
+  <div class="row"><button id="fileDel" type="button" class="danger">Elimina</button><button id="fileShare" type="button">Condividi</button><button class="primary" id="fileSave" type="button">Salva</button></div>
+</dialog>
+<dialog id="inizio" aria-labelledby="inizioTitle">
+  <button class="xclose" id="inizioClose" type="button" aria-label="Chiudi">✕</button>
+  <div id="passoHome" hidden>
+    <h3>Prima mettimi sulla Home</h3>
+    <p>Così mi apri come un'app, a tutto schermo e anche senza internet. Fallo <strong>prima</strong> di scaricare il modello: l'iPhone tiene separati i dati di Safari e quelli dell'icona.</p>
+    <ol><li>Tocca <strong>Condividi</strong> <svg class="ico" aria-hidden="true"><use href="#i-share"/></svg> in Safari.</li><li>Scegli <strong>Aggiungi alla schermata Home</strong>.</li><li>Apri <strong>Toby</strong> dalla nuova icona.</li></ol>
+    <div class="row"><button id="homeSalta" type="button">Continua qui lo stesso</button></div>
+  </div>
+  <div id="passoModello" hidden>
+    <h3 id="inizioTitle">Accendiamo Toby</h3>
+    <label class="campo">Come ti chiami?<input id="nomeUtente" maxlength="40" autocomplete="given-name" placeholder="Il tuo nome"></label>
+    <p>Scegli il cervello da scaricare. Serve internet <strong>solo questa volta</strong>, meglio con il Wi-Fi.</p>
+    <div class="models" id="inizioModelli"></div>
+    <p class="hint">Conti, date, file e ricordi funzionano già senza modello.</p>
+  </div>
+</dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="watermark" aria-hidden="true">LeoTraba</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
