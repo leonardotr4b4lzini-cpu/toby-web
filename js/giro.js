@@ -7,6 +7,7 @@
 //     se resta non vera la segna come "non verificata".
 // =============================================================================
 import * as C from "./cervello.js";
+import * as S from "./scuola.js";
 import { definizioniPer, esegui } from "./strumenti.js";
 import { CONTESTO, MAX_RISPOSTA } from "./motore.js";
 
@@ -17,8 +18,8 @@ const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // amb = { motore, attivita(testo, classe), passo(nome), chiedi(msg), pezzo(testo|null), segnale, note, nome, memoria, inizio, fatti, nomiFile }
 // Restituisce { testo, verificata, diretto, inizio, riusciti, tempi }
 export async function giro(domanda, amb) {
-  const d = C.strumentoDiretto(domanda, new Date(), amb.nomiFile);
-  if (d && !["componi", "con_file"].includes(d.tipo)) return { testo: await diretto(d, amb), verificata: true, diretto: true, inizio: amb.inizio, riusciti: amb.riusciti || [] };
+  const d = S.riconosci(domanda, new Date(), amb.nomiFile, amb.scuola);
+  if (d && !["componi", "con_file"].includes(d.tipo)) return { testo: await diretto(d, amb), verificata: true, diretto: true, apri: amb.apri || null, inizio: amb.inizio, riusciti: amb.riusciti || [] };
   return conModello(domanda, d, amb);
 }
 
@@ -36,7 +37,51 @@ async function diretto(d, amb) {
   const no = (r) => (r.declined ? "Va bene, non tocco niente." : "Non ci sono riuscito: " + r.error + ".");
   switch (d.tipo) {
     case "senza_internet": return `Qui nel telefono lavoro senza internet, quindi ${d.cosa} non posso saperlo. Preferisco dirtelo che inventare.`;
-    case "sveglia": return "Dal telefono non posso impostare sveglie, timer o promemoria con avviso: usa l'app Orologio. Se vuoi posso segnarmelo: scrivi «ricordati che…».";
+    case "sveglia": return "Dal telefono non posso impostare sveglie, timer o promemoria con avviso: usa l'app Orologio. Le scadenze invece le tengo io: scrivi «verifica di storia giovedì» e le vedi ogni volta che mi apri.";
+    // --- scadenze
+    case "scadenza": {
+      if (d.passata) return `Il ${C.dataLunga(d.giorno)} è già passato, quindi non l'ho segnata. Mi ridici la data?`;
+      const r = await usa("save_deadline", { text: d.testo, date: S.giornoChiave(d.giorno) }, amb); if (!r.ok) return no(r); const q = S.quando(d.giorno, new Date());
+      return r.gia ? `Ce l'avevo già: **${r.text}**, ${C.dataLunga(d.giorno)} (${q}).` : `Segnata: **${r.text}**, ${C.dataLunga(d.giorno)} (${q}).\nLa trovi in alto ogni volta che mi apri. Avvisi non posso mandarteli.`;
+    }
+    case "scadenza_quando": return `Per quando? Scrivimi tutto insieme, per esempio «${d.testo.charAt(0).toLowerCase() + d.testo.slice(1)} giovedì».`;
+    case "scadenze": {
+      const oggi = new Date(), r = await usa("list_deadlines", {}, amb), tutte = S.prossime(r.deadlines, oggi), v = d.cerca ? S.trovaVoci(tutte, d.cerca) : tutte;
+      if (!v.length) return d.cerca ? `Non ho segnato niente per «${d.cerca}».` + (tutte.length ? " Scrivi «scadenze» per vedere quelle che ho." : "") : "Non hai scadenze segnate. Scrivimi per esempio «verifica di storia giovedì».";
+      if (d.cerca && v.length === 1) return `**${v[0].testo}**: ${C.dataLunga(S.daChiave(v[0].data))} (${S.quando(S.daChiave(v[0].data), oggi)}).`;
+      return "Le tue scadenze:\n" + v.slice(0, 20).map((s, i) => `${d.cerca ? "-" : i + 1 + "."} **${s.testo}**: ${C.dataLunga(S.daChiave(s.data), false)} (${S.quando(S.daChiave(s.data), oggi)})`).join("\n") + (v.length > 20 ? `\n\nE altre ${v.length - 20} nella sezione Studio.` : "");
+    }
+    case "scadenza_via": {
+      const tutte = S.prossime((await usa("list_deadlines", {}, amb)).deadlines, new Date()), v = d.numero ? [tutte[d.numero - 1]].filter(Boolean) : S.trovaVoci(tutte, d.cerca);
+      if (!v.length) return d.numero ? `Non c'è una scadenza numero ${d.numero}. Scrivi «scadenze» per vederle.` : `Non trovo una scadenza per «${d.cerca}», quindi non ho tolto niente.`;
+      if (v.length > 1) return "Ne ho più di una. Quale tolgo? Scrivi «togli la scadenza» e il numero:\n" + v.slice(0, 10).map((s) => `- numero ${tutte.indexOf(s) + 1}: ${s.testo}, ${C.dataLunga(S.daChiave(s.data), false)}`).join("\n");
+      const r = await usa("delete_deadline", { id: v[0].id }, amb); return r.ok ? `Tolta: «${r.removed}».` : no(r);
+    }
+    // --- voti: i conti li fa scuola.js
+    case "voto": {
+      const r = await usa("save_grade", { subject: d.materia, grade: d.voto, date: S.giornoChiave(d.giorno) }, amb); if (!r.ok) return no(r);
+      const v = (await usa("list_grades", {}, amb)).grades.filter((x) => x.materia === d.materia).map((x) => x.voto), m = S.media(v), ob = amb.obiettivi[d.materia] || S.obiettivoNaturale(m);
+      return `Segnato: **${S.scriviVoto(d.voto)}** in ${d.materia}. ${v.length === 1 ? "È il primo voto che mi dai per questa materia." : `La media è **${S.scriviVoto(m)}** (${v.length} voti).`}${m < 10 ? "\n" + S.fraseServe(v, ob) : ""}`;
+    }
+    case "media": {
+      const g = S.perMateria((await usa("list_grades", {}, amb)).grades);
+      if (d.materia) { const x = g.find((y) => y.materia === d.materia); if (!x) return `Non ho ancora voti di ${d.materia}. Scrivimi per esempio «7 in ${d.materia}».`; const v = x.voti.map((y) => y.voto), ob = amb.obiettivi[d.materia] || S.obiettivoNaturale(x.media); return `**${S.maiuscola(d.materia)}**: media **${S.scriviVoto(x.media)}** (${v.length === 1 ? "1 voto" : v.length + " voti"}: ${v.map(S.scriviVoto).join(" · ")}).${x.media < 10 ? "\n" + S.fraseServe(v, ob) : ""}`; }
+      if (!g.length) return "Non ho ancora nessun voto. Scrivimi per esempio «7 in mate».";
+      return "Le tue medie:\n" + g.map((x) => `- ${S.maiuscola(x.materia)}: **${S.scriviVoto(x.media)}** (${x.voti.length === 1 ? "1 voto" : x.voti.length + " voti"})`).join("\n") + (g.length > 1 ? `\n\nMedia tra le materie: **${S.scriviVoto(S.media(g.map((x) => x.media)))}**` : "");
+    }
+    case "serve": {
+      const g = S.perMateria((await usa("list_grades", {}, amb)).grades), mat = d.materia || (g.length === 1 ? g[0].materia : null); if (!mat) return "In quale materia? Per esempio: «che voto mi serve per avere 8 in mate?».";
+      const v = ((g.find((x) => x.materia === mat) || {}).voti || []).map((x) => x.voto); if (!v.length) return `Non ho ancora voti di ${mat}, quindi non posso fare il conto. Scrivimi per esempio «7 in ${mat}».`;
+      const m = S.media(v); return `In ${mat} hai **${S.scriviVoto(m)}** (${v.length === 1 ? "1 voto" : v.length + " voti"}). ${S.fraseServe(v, d.obiettivo || amb.obiettivi[mat] || S.obiettivoNaturale(m))}\nIl conto vale se tutti i voti pesano uguale.`;
+    }
+    case "voto_via": {
+      const v = (await usa("list_grades", {}, amb)).grades.filter((x) => x.materia === d.materia && (d.voto === null || x.voto === d.voto)), x = v[v.length - 1]; if (!x) return `Non trovo ${d.voto === null ? "voti" : `un ${S.scriviVoto(d.voto)}`} di ${d.materia}, quindi non ho tolto niente.`;
+      const r = await usa("delete_grade", { id: x.id }, amb); return r.ok ? `Tolto il ${S.scriviVoto(r.grade)} di ${r.subject}.` : no(r);
+    }
+    // --- interrogazioni
+    case "carta": { const r = await usa("save_card", { deck: d.mazzo, question: d.domanda, answer: d.risposta }, amb); return r.ok ? `Carta salvata in **${r.deck}**. Quando vuoi ripassare scrivi «interrogami${r.deck === "generale" ? "" : " in " + r.deck}».` : no(r); }
+    case "interroga": if (amb.scuola.mazzi.length && (!d.mazzo || amb.scuola.mazzi.includes(d.mazzo))) amb.apri = { interroga: d.mazzo };
+      return amb.scuola.mazzi.length ? (d.mazzo && !amb.scuola.mazzi.includes(d.mazzo) ? `Non ho carte di «${d.mazzo}». Ho: ${amb.scuola.mazzi.join(", ")}.` : `Va bene, ti interrogo${d.mazzo ? " in " + d.mazzo : ""}. Apro la sezione Studio.`) : "Non ho ancora domande da farti. Scrivile nella sezione Studio, oppure scrivimi «domanda di storia: … risposta: …».";
     case "ora": { const r = await usa("get_datetime", {}, amb); return `Sono le **${r.time}**.`; }
     case "data": {
       const n = C.giorniTra(new Date(), d.giorno); if (n === 0) await usa("get_datetime", {}, amb);
@@ -81,7 +126,7 @@ async function conModello(domanda, d, amb) {
   if (!amb.motore.attivo) { const e = new Error("nessun modello"); e.serveModello = true; throw e; }
   const richiesti = C.strumentiRichiesti(domanda), componi = d && d.tipo === "componi";
   const strumenti = componi || (d && d.tipo === "con_file" && !/aggiung|modific|corregg|riscriv|salv|cambi|sostitu|elimin|cancell/i.test(domanda)) ? [] : definizioniPer(richiesti);
-  const sistema = C.istruzioni({ nome: amb.nome, note: amb.note, strumenti: strumenti.length > 0 });
+  const sistema = C.istruzioni({ nome: amb.nome, note: amb.note, scadenze: amb.prossime, strumenti: strumenti.length > 0 });
   const riusciti = (amb.riusciti || (amb.riusciti = []));
   let testoDomanda = domanda;
   if (d && d.tipo === "con_file") {   // il file nominato lo leggo io: il modello lo trova gia' nella richiesta

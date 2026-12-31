@@ -98,6 +98,12 @@ export function trovaData(testo, oggi) {
   const t = String(testo).toLowerCase(), o = mezzanotte(oggi);
   const piu = (n) => new Date(o.getFullYear(), o.getMonth(), o.getDate() + n);
   const futura = (m, g) => { let d = new Date(o.getFullYear(), m, g); if (d < o) d = new Date(o.getFullYear() + 1, m, g); return d.getMonth() === m ? d : null; };
+  const tra = /\b(?:tra|fra)\s+(\d{1,3}|una?|due|tre|quattro|cinque|sei|sette|dieci)\s+(giorn[oi]|settiman[ae]|mes[ei])\b/.exec(t);
+  if (tra) {
+    const n = /\d/.test(tra[1]) ? +tra[1] : { un: 1, una: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, dieci: 10 }[tra[1]];
+    if (tra[2][0] === "g") return piu(n); if (tra[2][0] === "s") return piu(7 * n);
+    const fine = new Date(o.getFullYear(), o.getMonth() + n + 1, 0).getDate(); return new Date(o.getFullYear(), o.getMonth() + n, Math.min(o.getDate(), fine));
+  }
   if (/\bdopodomani\b/.test(t)) return piu(2);
   if (/\bdomani\b/.test(t)) return piu(1);
   if (/\bl'altro ieri\b|\baltroieri\b/.test(t)) return piu(-2);
@@ -225,12 +231,13 @@ const PP = "[oaie]\\b";
 const BUGIE = [
   [new RegExp(`\\b(?:ho|è stat[oa]|sono stat[ie])\\b[^.!?\\n]{0,40}\\b(?:creat|scritt|salvat|aggiornat|modificat|generat)${PP}[^!?\\n]{0,60}(?:\\bfile\\b|\\bdocumento\\b|\\.[a-z][a-z0-9]{1,4}\\b)`, "i"), ["write_file", "append_file"]],
   [new RegExp(`\\bfile\\b[^.!?\\n]{0,50}\\b(?:è stato|creat|salvat)[^.!?\\n]{0,20}\\b(?:creat|scritt|salvat|aggiornat|modificat)${PP}`, "i"), ["write_file", "append_file"]],
-  [new RegExp(`\\b(?:ho|è stat[oa]|sono stat[ie])\\b[^.!?\\n]{0,30}\\b(?:cancellat|eliminat|rimoss|archiviat)${PP}`, "i"), ["delete_file", "delete_note"]],
-  [new RegExp(`\\b(?:ho|l'ho|me l[oa] sono|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:annotat|segnat|memorizzat)${PP}`, "i"), ["save_note"]],
+  [new RegExp(`\\b(?:ho|è stat[oa]|sono stat[ie])\\b[^.!?\\n]{0,30}\\b(?:cancellat|eliminat|rimoss|archiviat)${PP}`, "i"), ["delete_file", "delete_note", "delete_deadline", "delete_grade"]],
+  [new RegExp(`\\b(?:ho|l'ho|me l[oa] sono|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:annotat|segnat|memorizzat)${PP}`, "i"), ["save_note", "save_deadline", "save_grade", "save_card"]],
+  [new RegExp(`\\b(?:ho|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:aggiunt|registrat|inserit)${PP}[^.!?\\n]{0,50}\\b(?:scadenz[ae]|vot[oi]|calendario|agenda|verifica|interrogazione)\\b`, "i"), ["save_deadline", "save_grade"]],
   [new RegExp(`\\b(?:ho|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:eseguit|lanciat)${PP}[^.!?\\n]{0,30}\\b(?:codice|programma|script)\\b`, "i"), ["run_code"]],
   [new RegExp(`\\b(?:ho|è stat[oa]|ti ho)\\b[^.!?\\n]{0,30}\\b(?:impostat|programmat|attivat|inviat|mandat|spedit)${PP}[^.!?\\n]{0,40}\\b(?:sveglia|promemoria|notifica|timer|email|e-mail|mail|messaggio)\\b`, "i"), []],
   [new RegExp(`\\bho\\b[^.!?\\n]{0,20}\\b(?:cercat|trovat|controllat)${PP}[^.!?\\n]{0,30}\\b(?:su internet|sul web|online|in rete|su google)\\b`, "i"), []],
-  [/✅\s*fatto/i, ["write_file", "append_file", "delete_file", "save_note", "delete_note", "run_code"]],
+  [/✅\s*fatto/i, ["write_file", "append_file", "delete_file", "save_note", "delete_note", "run_code", "save_deadline", "delete_deadline", "save_grade", "delete_grade", "save_card"]],
 ];
 const DECISIONE_RE = /\b(?:annullat|rifiutat|confermat|autorizzat|negat)[oaie]\s+dall'utente\b|\bhai\s+(?:\w+\s+)?(?:annullato|rifiutato|confermato|autorizzato)\b/i;
 // Riceve la risposta, gli strumenti riusciti e se c'e' stata una vera conferma. Restituisce "" se va bene, altrimenti il motivo.
@@ -278,11 +285,12 @@ export function ripulisci(testo) {
 }
 
 // ---------------------------------------------------------------- istruzioni per il modello
-export function istruzioni({ nome = "", note = [], adesso = new Date(), strumenti = false } = {}) {
+export function istruzioni({ nome = "", note = [], scadenze = [], adesso = new Date(), strumenti = false } = {}) {
   const chi = nome ? nome : "chi ti scrive";
   let s = `Sei Toby, l'assistente pratico, collaborativo e amichevole di ${chi}. Rispondi in italiano naturale, diretto e senza mostrare ragionamenti interni. Ammetti quando non sai qualcosa e non inventare risultati.\n`
     + `Giri dentro il telefono, senza internet: non puoi cercare sul web, mandare messaggi o impostare sveglie. Oggi è ${dataLunga(adesso)}.`;
   if (note.length) s += `\nCose che ti ha chiesto di ricordare:\n` + note.map((n) => "- " + n).join("\n");
+  if (scadenze.length) s += `\nLe sue prossime scadenze:\n` + scadenze.map((n) => "- " + n).join("\n");
   if (strumenti) s += `\nHai degli strumenti per i file, i conti e i ricordi. Usali quando servono e di' che un'azione è riuscita solo dopo un risultato positivo. Non ripetere una chiamata già fallita.`;
   return s;
 }

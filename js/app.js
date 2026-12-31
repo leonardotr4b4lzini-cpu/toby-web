@@ -10,9 +10,11 @@ import * as C from "./cervello.js";
 import { kv, file, creaCopia, rimettiCopia } from "./dati.js";
 import { motore, CATALOGO, CONTESTO } from "./motore.js";
 import { giro, peso } from "./giro.js";
+import { riconosci } from "./scuola.js";
+import { creaStudio } from "./studio.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "6.3 telefono";
+const VERSIONE = "6.4 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -79,7 +81,7 @@ function updateChrome() {
   }
   $("sbClock").textContent = ora; $("sbModel").textContent = motore.attivo || "nessun modello"; $("sbState").textContent = $("coreState").textContent; $("sbBackend").textContent = "backend: telefono";
 }
-setInterval(() => { if (!document.hidden) updateChrome(); }, 1000);
+setInterval(() => { if (!document.hidden) { updateChrome(); studio.ogniTanto(); } }, 1000);
 
 // ---------------------------------------------------------------- sezioni (telefono) e schede
 const largo = matchMedia("(min-width: 900px)");
@@ -96,11 +98,11 @@ function vista(v) {
 }
 document.querySelectorAll(".barra button").forEach((b) => (b.onclick = () => vista(b.dataset.view)));
 largo.addEventListener("change", dock);
-const TABS = [...document.querySelectorAll(".tabs [role=tab]")];
+const TABS = [...document.querySelectorAll(".tabs-panel [role=tab]")];
 function moveInk() { const sel = TABS.find((t) => t.getAttribute("aria-selected") === "true"); if (sel && sel.offsetWidth) $("tabInk").style.transform = `translateX(${sel.offsetLeft}px) scaleX(${sel.offsetWidth / 100})`; }
 function showTab(pane) { TABS.forEach((t) => { const on = t.dataset.pane === pane; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.dataset.pane).hidden = !on; }); store.set("tobyTab", pane); moveInk(); }
 TABS.forEach((t, i) => { t.onclick = () => showTab(t.dataset.pane); t.onkeydown = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { e.preventDefault(); const n = TABS[(i + d + TABS.length) % TABS.length]; showTab(n.dataset.pane); n.focus(); } }; });
-requestAnimationFrame(() => $("tabInk").classList.add("ready")); new ResizeObserver(moveInk).observe(document.querySelector(".tabs"));
+requestAnimationFrame(() => $("tabInk").classList.add("ready")); new ResizeObserver(moveInk).observe(document.querySelector(".tabs-panel .tabs"));
 
 // tastiera dell'iPhone: la pagina si accorcia invece di finire sotto
 if (window.visualViewport) {
@@ -193,6 +195,9 @@ function chiedi(messaggio, si = "Sì, procedi") {
   });
 }
 
+const studio = creaStudio({ el, bott, svgIcon, toast, chiedi, vista, attivita: activity, memoria: store });
+$("studioChiudi").onclick = () => vista("chat");
+
 // ---------------------------------------------------------------- stato e modelli
 function stato() {
   const s = motore.scarico, dot = $("dotServer"), m = motore.attivo;
@@ -236,7 +241,7 @@ async function scarica(id) {
 const sicura = () => memoria.filter((m) => !m.dubbia);   // le risposte non verificate non tornano al modello
 let caldo = null, fermaCaldo = null;
 function scalda() {
-  fermaCaldo = new AbortController(); const sis = C.istruzioni({ nome: store.get("tobyNome", ""), note });
+  fermaCaldo = new AbortController(); const sis = C.istruzioni({ nome: store.get("tobyNome", ""), note, scadenze: studio.perGiro().prossime });
   inizio = C.taglia(sicura(), inizio, 900);   // a ogni apertura rilegge solo gli ultimi messaggi: piu' svelto e meno batteria
   caldo = motore.rispondi({ messaggi: [{ role: "system", content: sis }, ...sicura().slice(inizio).map((m) => ({ role: m.role, content: m.content })), { role: "user", content: "Ciao" }], max: 1, segnale: fermaCaldo.signal }).catch(() => {}).then(() => { caldo = null; });
 }
@@ -253,7 +258,7 @@ async function accendi(id) {
 function disegnaAbilita() {
   const voci = "speechSynthesis" in window && speechSynthesis.getVoices().some((v) => /^it/i.test(v.lang));
   const A = [
-    ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
+    ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["Scadenze, voti e interrogazioni", "pronta", "Senza modello: «verifica di storia giovedì», «7 in mate», «che voto mi serve per avere 8 in mate?», «interrogami in storia»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
     ["Scrivere e chiacchierare", motore.attivo ? "accesa" : "serve un modello", "Con il modello che gira nel telefono.", !!modelli.length && !modelli.some((m) => m.presente)], ["Programmi", "pronta", "Esegue JavaScript in una gabbia: niente internet, massimo 5 secondi, sempre con la tua conferma."],
     ["Voce", voci ? "pronta" : "senza voce italiana", "Legge le risposte con le voci dell'iPhone. Per dettare usa il microfono della tastiera.", !voci],
     ["Vista, immagini, modelli 3D, volti", "solo sul PC", "Servono modelli troppo grandi per il telefono.", true], ["Blender, ESP32, Telegram, ricerca web, Claude", "solo sul PC", "Servono i programmi del PC o internet: qui Toby è tutto locale.", true],
@@ -283,7 +288,7 @@ async function send(text) {
   text = (text || "").trim(); if (!text) return;
   if (busy) { toast("Sto ancora rispondendo: premi Ferma per interrompermi"); return; }
   if (text.length > 6000) { addMessage("err", "Il messaggio è troppo lungo per il telefono (massimo 6000 caratteri). Salvalo come file e chiedimi di leggerlo."); return; }
-  if (!largo.matches) vista("chat"); toggleCorePop(false);
+  if (!largo.matches || document.body.dataset.view === "studio") vista("chat"); toggleCorePop(false);
   if (text.startsWith("/")) { await comando(text); return; }
   zitto(); addMessage("user", text, "Tu"); coreWave("acc2"); setBusy(true); const t0 = performance.now(); ferma = new AbortController();
   let vivo = null, prossimo = 0, ultimoPezzo = "";
@@ -291,12 +296,12 @@ async function send(text) {
   const etichetta = () => "Toby · telefono" + (motore.attivo ? " · " + (eAuto() ? "auto: " : "") + motore.attivo : "");
   const ridisegna = () => { prossimo = 0; if (!ultimoPezzo) return; const g = vicinoFondo(); if (!vivo) { vivo = addMessage("bot", ultimoPezzo, etichetta()); $("thinking").classList.remove("show"); } else { const c = vivo.querySelector(".corpo"); c.replaceChildren(); renderRich(c, ultimoPezzo); } giu(g); };
   const amb = {
-    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal,
+    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(),
     attivita: activity, chiedi: (m) => chiedi(m), pezzo: (t) => { ultimoPezzo = t; if (!t) { togli(); $("thinking").classList.add("show"); } else if (!prossimo) prossimo = setTimeout(ridisegna, 90); },
   };
   try {
     // se serve il modello ed e' spento, lo accendo adesso
-    const d = C.strumentoDiretto(text, new Date(), nomiFile);
+    const d = riconosci(text, new Date(), nomiFile, amb.scuola);
     if ((!d || ["componi", "con_file"].includes(d.tipo)) && !motore.attivo) {
       const id = eAuto() ? sceltaAuto() : store.get("tobyModello", "auto"); if (id && modelli.some((m) => m.id === id && m.presente)) { $("doingText").textContent = "Accendo " + id + "…"; if (!await accendi(id)) return; $("doingText").textContent = "Sto pensando…"; }
     }
@@ -314,10 +319,11 @@ async function send(text) {
       const dubbia = !r.verificata || r.fallita; if (dubbia) memoria[memoria.length - 1].dubbia = true;
       memoria.push({ role: "assistant", content: r.testo, ...(dubbia ? { dubbia } : {}) });
     } else if (r.fermato) memoria.pop();
-    await salvaMemoria(); coreWave("acc3"); note = await kv.leggi("note", []); nomiFile = await file.nomi();
+    await salvaMemoria(); coreWave("acc3"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); if (r.riusciti.some((x) => /deadline|grade|card/.test(x))) await studio.ricarica();
     activity(r.fermato ? "Fermato" : "Risposta in " + ultimoTempo); setBusy(false);
     if (document.body.dataset.theme === "amico" && !r.fermato) scena.react(r.riusciti.some((x) => /file/.test(x)) ? "wow" : /\?\s*$/.test(r.testo) ? "curious" : "happy");
     if (voiceOn && r.testo && !r.fermato) speak(r.testo);
+    if (r.apri && "interroga" in r.apri) setTimeout(() => { if (!busy) studio.interroga(r.apri.interroga); }, reduced ? 0 : 700);
   } catch (e) {
     togli();
     if (e.serveModello) { const m = addMessage("err", "Per questa domanda mi serve un modello, e nel telefono non ce n'è ancora uno."); m.appendChild(bott("Scegli il modello", () => { showTab("paneModels"); vista("schede"); })); }
@@ -346,11 +352,13 @@ const AIUTO = `Comandi:
 /ricorda <testo>      salva un ricordo
 /dimentica <numero>   toglie un ricordo
 /cartella             i file di Toby
+/studio               scadenze, voti e interrogazioni
 /nome <nome>          come ti chiami
 /motore auto | cpu    scheda grafica o solo processore
 /config  /log  /backup
 
-Senza comandi: «quanto fa 20% di 350», «crea il file spesa.txt con dentro: latte, pane», «ricordati che…»`;
+Senza comandi: «quanto fa 20% di 350», «crea il file spesa.txt con dentro: latte, pane», «ricordati che…»,
+«verifica di storia giovedì», «7 in mate», «interrogami in storia»`;
 async function comando(text) {
   if (busy) { toast("Aspetta che finisca la risposta"); return; }
   const [c, ...resto] = text.trim().split(/\s+/), arg = resto.join(" ").trim(), low = arg.toLowerCase(), sys = (t) => { if (!largo.matches) vista("chat"); return addMessage("sys", t); }; activity("comando " + text, "cmd");
@@ -379,6 +387,7 @@ async function comando(text) {
     case "/note": sys(note.length ? "Ricordi:\n" + note.map((n, i) => `${i + 1}. ${n}`).join("\n") + "\n\nPer toglierne uno: /dimentica <numero>" : "Nessun ricordo. Scrivi «ricordati che…» oppure /ricorda <testo>."); break;
     case "/ricorda": if (arg) await send("Ricordati che " + arg.replace(/\?/g, "")); else sys("Scrivi /ricorda seguito da cosa ricordare."); break;
     case "/dimentica": if (/^\d+$/.test(arg)) await send("dimentica il ricordo " + arg); else sys("Scrivi /dimentica seguito dal numero del ricordo (vedi /note)."); break;
+    case "/studio": vista("studio"); break;
     case "/cartella": case "/file": openFolders(); break;
     case "/nome": if (arg) { store.set("tobyNome", arg.slice(0, 40)); sys("Piacere, " + arg.slice(0, 40) + "!"); } else sys("Ti chiamo: " + (store.get("tobyNome", "") || "(non lo so ancora)") + "\nPer cambiarlo: /nome <nome>"); break;
     case "/motore": if (low === "auto" || low === "cpu") { store.set("tobyMotore", low); await raffredda(); await motore.spegni(); disegnaModelli(); sys("Motore: " + (low === "cpu" ? "solo processore" : "automatico") + ". Vale dalla prossima risposta."); } else sys("Usa /motore auto oppure /motore cpu."); break;
@@ -399,7 +408,7 @@ async function condividi(nome, testo, tipo = "text/plain") {
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === "AbortError") return false; } }
   const a = el("a"), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); return true;
 }
-async function backup() { try { const d = new Date(); if (await condividi(`Toby-copia-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}.json`, await creaCopia(), "application/json")) { toast("Copia pronta: conversazione, ricordi e file"); activity("Copia di sicurezza creata"); } } catch (e) { toast("Copia non riuscita: " + e.message, 4000); } }
+async function backup() { try { const d = new Date(); if (await condividi(`Toby-copia-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}.json`, await creaCopia(), "application/json")) { toast("Copia pronta: conversazione, ricordi, scuola e file"); activity("Copia di sicurezza creata"); } } catch (e) { toast("Copia non riuscita: " + e.message, 4000); } }
 async function openFolders() { $("fReason").textContent = ""; await disegnaFile(); if (!$("folders").open) $("folders").showModal(); }
 async function disegnaFile() {
   const v = (await file.elenco()).sort((a, b) => a.nome.startsWith("Archivio/") - b.nome.startsWith("Archivio/") || b.data - a.data); nomiFile = v.map((x) => x.nome); stato();
@@ -424,7 +433,7 @@ $("fImport").onchange = async (e) => {
 };
 $("fRestore").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; i ricordi si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi e ${r.messaggi} messaggi`, 3600); }
+  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; ricordi, scadenze, voti e carte si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await studio.ricarica(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi, ${r.messaggi} messaggi e ${r.scuola} voci di scuola`, 3600); }
   catch (x) { $("fReason").textContent = "Copia non rimessa: " + x.message; }
 };
 
@@ -485,7 +494,7 @@ addEventListener("pagehide", nascosta);
 async function avvio() {
   const t0 = performance.now(); applyTheme(store.get("tobyTheme", "saggio")); showTab(TABS.some((t) => t.dataset.pane === store.get("tobyTab")) ? store.get("tobyTab") : "paneModels"); vista("chat"); scena.startScene(); import("./nucleo3d.js").catch(() => {});
   const via = () => { const s = $("splash"); if (s && !s.classList.contains("done")) { s.classList.add("done"); setTimeout(() => s.remove(), 600); } }; setTimeout(via, 2600);
-  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); }
+  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); await studio.ricarica(); }
   catch (e) { addMessage("err", "Non riesco ad aprire la memoria del telefono: " + (e && e.message || e) + "\nSe sei in navigazione privata, apri Toby in una scheda normale."); }
   mostraStoria(); updateVoiceButton(); updateChrome(); const sw = serviceWorker();
   const caduto = motore.caduta(); motore.dimenticaCaduta(); if (caduto) motore.segnaPesante(caduto);

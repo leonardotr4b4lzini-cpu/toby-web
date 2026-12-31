@@ -6,7 +6,8 @@
 //  conferma nella pagina: se nessuno risponde in 5 minuti vale NO.
 // =============================================================================
 import { calcola, dataLunga, nomeFile, numeroItaliano, percorsoSicuro } from "./cervello.js";
-import { file, kv } from "./dati.js";
+import { file, kv, scadenze, voti, carte } from "./dati.js";
+import { daChiave, inOrdine, maiuscola, scriviVoto } from "./scuola.js";
 
 const S = (nome, descrizione, proprieta = {}, obbligatori = []) => ({ type: "function", function: { name: nome, description: descrizione, parameters: { type: "object", properties: proprieta, required: obbligatori } } });
 const T = (description) => ({ type: "string", description });
@@ -91,6 +92,29 @@ export async function esegui(nome, a, chiedi) {
         if (!await chiedi(`Dimentico questo ricordo?\n«${n[i]}»`)) return { ok: false, declined: true, error: "l'utente ha detto di no" };
         const [via] = n.splice(i, 1); await kv.scrivi("note", n); return { ok: true, removed: via };
       }
+      // --- scuola: li usa Toby quando riconosce la frase, il modello non li vede
+      case "save_deadline": {
+        const testo = testoObbligatorio(a, "text").trim().slice(0, 120), data = a.date; if (!daChiave(data)) throw new Error("data non valida");
+        if ((await scadenze.tutte()).some((s) => s.data === data && s.testo.toLowerCase() === testo.toLowerCase())) return { ok: true, gia: true, text: testo, date: data };
+        await scadenze.aggiungi({ testo, data }); return { ok: true, text: testo, date: data };
+      }
+      case "list_deadlines": return { ok: true, deadlines: inOrdine(await scadenze.tutte()) };
+      case "delete_deadline": {
+        const s = (await scadenze.tutte()).find((x) => x.id === a.id); if (!s) return { ok: false, error: "non trovo questa scadenza" };
+        if (!await chiedi(`Tolgo questa scadenza?\n«${s.testo}», ${dataLunga(daChiave(s.data))}`)) return { ok: false, declined: true, error: "l'utente ha detto di no" };
+        await scadenze.togli(s.id); return { ok: true, removed: s.testo };
+      }
+      case "save_grade": {
+        const materia = testoObbligatorio(a, "subject").slice(0, 40), voto = Number(a.grade); if (!(voto > 0 && voto <= 10)) throw new Error("il voto deve essere tra 1 e 10"); if (!daChiave(a.date)) throw new Error("data non valida");
+        await voti.aggiungi({ materia, voto, data: a.date }); return { ok: true, subject: materia, grade: voto };
+      }
+      case "list_grades": return { ok: true, grades: await voti.tutte() };
+      case "delete_grade": {
+        const v = (await voti.tutte()).find((x) => x.id === a.id); if (!v) return { ok: false, error: "non trovo questo voto" };
+        if (!await chiedi(`Tolgo questo voto?\n${maiuscola(v.materia)}: ${scriviVoto(v.voto)}, ${dataLunga(daChiave(v.data))}`)) return { ok: false, declined: true, error: "l'utente ha detto di no" };
+        await voti.togli(v.id); return { ok: true, subject: v.materia, grade: v.voto };
+      }
+      case "save_card": { const c = { mazzo: testoObbligatorio(a, "deck").slice(0, 40), domanda: testoObbligatorio(a, "question").slice(0, 300), risposta: testoObbligatorio(a, "answer").slice(0, 600) }; await carte.aggiungi(c); return { ok: true, deck: c.mazzo }; }
       case "calculate": { const e = testoObbligatorio(a, "expression"); return { ok: true, expression: e, result: numeroItaliano(calcola(e)) }; }
       case "get_datetime": { const d = new Date(); return { ok: true, date: dataLunga(d), time: d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) }; }
       case "run_code": {
