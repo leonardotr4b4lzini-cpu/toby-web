@@ -236,7 +236,7 @@ const BUGIE = [
   [new RegExp(`\\b(?:ho|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:aggiunt|registrat|inserit)${PP}[^.!?\\n]{0,50}\\b(?:scadenz[ae]|vot[oi]|calendario|agenda|verifica|interrogazione)\\b`, "i"), ["save_deadline", "save_grade"]],
   [new RegExp(`\\bho\\b[^.!?\\n]{0,40}\\b(?:aggiunt|mess|inserit)${PP}[^.!?\\n]{0,50}\\b(?:(?:alla|nella|tua) lista|list[ae] della spesa|(?:alla|nella) spesa|cose da fare|(?:nell'|all'|nel tuo )orario|zaino)`, "i"), ["save_list_item", "save_timetable", "save_material"]],
   [new RegExp(`\\b(?:ho|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:eseguit|lanciat)${PP}[^.!?\\n]{0,30}\\b(?:codice|programma|script)\\b`, "i"), ["run_code"]],
-  [new RegExp(`\\b(?:ho|è stat[oa]|ti ho)\\b[^.!?\\n]{0,30}\\b(?:impostat|programmat|attivat|inviat|mandat|spedit)${PP}[^.!?\\n]{0,40}\\b(?:sveglia|promemoria|notifica|timer|email|e-mail|mail|messaggio)\\b`, "i"), []],
+  [new RegExp(`\\b(?:ho|è stat[oa]|ti ho)\\b[^.!?\\n]{0,30}\\b(?:impostat|programmat|attivat|avviat|inviat|mandat|spedit)${PP}[^.!?\\n]{0,40}\\b(?:sveglia|promemoria|notifica|timer|email|e-mail|mail|messaggio)\\b`, "i"), []],
   [new RegExp(`\\bho\\b[^.!?\\n]{0,20}\\b(?:cercat|trovat|controllat)${PP}[^.!?\\n]{0,30}\\b(?:su internet|sul web|online|in rete|su google)\\b`, "i"), []],
   [/✅\s*fatto/i, ["write_file", "append_file", "delete_file", "save_note", "delete_note", "run_code", "save_deadline", "delete_deadline", "save_grade", "delete_grade", "save_card", "save_list_item", "check_list_item", "delete_list_item", "save_timetable", "save_material"]],
 ];

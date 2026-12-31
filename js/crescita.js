@@ -8,7 +8,7 @@
 import { giorniTra } from "./cervello.js";
 import { daChiave, giornoChiave } from "./scuola.js";
 
-export const PUNTI = { uso: [2, 10], ripasso: [3, 60], voto: [5, 10], scadenza: [3, 9], lista: [1, 5], zaino: [10, 10] };   // [ogni volta, massimo al giorno]
+export const PUNTI = { uso: [2, 10], ripasso: [3, 60], voto: [5, 10], scadenza: [3, 9], lista: [1, 5], zaino: [10, 10], studio: [8, 40], gioco: [2, 6] };   // [ogni volta, massimo al giorno]
 export const LIVELLI = [
   { da: 0, nome: "Scintilla" }, { da: 30, nome: "Cometa", effetto: "cometa" }, { da: 80, nome: "Aurora", colore: "aurora" }, { da: 160, nome: "Lucciole", effetto: "lucciole" }, { da: 280, nome: "Ghiaccio", colore: "ghiaccio" },
   { da: 440, nome: "Saturno", effetto: "saturno" }, { da: 650, nome: "Lava", colore: "lava" }, { da: 900, nome: "Costellazione", effetto: "costellazione" }, { da: 1200, nome: "Oro", colore: "oro" }, { da: 1600, nome: "Supernova", effetto: "supernova", colore: "arcobaleno" },

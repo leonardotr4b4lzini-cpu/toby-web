@@ -321,6 +321,7 @@ function drawCore(t) {
     c.beginPath(); c.arc(cx, cy, R * (.3 + .85 * e), 0, 6.2832); c.stroke();
   }
   if (decoro.effetto) decora(c, cx, cy, W / 2, t);
+  if (riempi !== null) riempimento(c, cx, cy, W / 2, t);
   coreHover();
   if (gl3dOn()) core3D.render(t);
 }
@@ -328,6 +329,8 @@ let coreClock = 0, coreLast = 0;
 
 
 // ---- premi dei livelli (v6.5): una tinta per il Nucleo e un effetto attorno. Li sceglie livelli.js.
+let riempi = null;   // timer di concentrazione: da 0 a 1, null = spento
+export function setRiempi(k) { riempi = k; }
 let decoro = { effetto: "", tinta: "" };
 export function setDecoro(effetto, tinta) { decoro = { effetto, tinta }; }
 const TINTE = {   // [scuro, chiaro] = acc, acc2, acc3
@@ -342,6 +345,12 @@ function tinta(t) {
 
 const conTinta = (t, f) => { const p = palette; palette = tinta(t); try { f(); } finally { palette = p; } };
 const semi = Array.from({ length: 16 }, (_, i) => { const x = Math.sin(i * 127.1) * 43758.5453, y = Math.sin(i * 311.7) * 24634.6345; return { a: x - Math.floor(x), b: y - Math.floor(y) }; });
+// Il Nucleo si riempie di luce mentre studi: liquido con l'onda, piu' un arco che si chiude.
+function riempimento(c, cx, cy, B, t) {
+  const luce = document.body.dataset.mode === "chiaro", r = B * .7, y = cy + r - 2 * r * riempi, a = B * .022; c.save();
+  c.beginPath(); c.arc(cx, cy, r, 0, 6.2832); c.clip(); [[palette.acc3, .14, 0], [palette.acc, .2, 2]].forEach(([col, al, f]) => { c.fillStyle = hexA(col, al * (luce ? 1.3 : 1)); c.beginPath(); c.moveTo(cx - r, cy + r + 2); for (let x = -r; x <= r + 4; x += 4) c.lineTo(cx + x, y + a * Math.sin(x / (B * .16) + t / 700 + f)); c.lineTo(cx + r + 4, cy + r + 2); c.fill(); }); c.restore();
+  c.save(); c.lineCap = "round"; c.lineWidth = Math.max(2, B * .024); c.strokeStyle = hexA(palette.acc, .16); c.beginPath(); c.arc(cx, cy, B * .975 - c.lineWidth / 2, 0, 6.2832); c.stroke(); if (riempi > .002) { c.strokeStyle = hexA(palette.acc3, .95); c.beginPath(); c.arc(cx, cy, B * .975 - c.lineWidth / 2, -1.5708, -1.5708 + 6.2832 * riempi); c.stroke(); } c.restore();
+}
 // B = meta' del riquadro: tutto resta dentro 0,97 B.
 function decora(c, cx, cy, B, t) {
   const luce = document.body.dataset.mode === "chiaro" ? 1.15 : 1, punto = (x, y, r, col, a) => { c.fillStyle = hexA(col, a * .22); c.beginPath(); c.arc(x, y, r * 3, 0, 6.2832); c.fill(); c.fillStyle = hexA(col, Math.min(1, a * luce)); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); };
@@ -523,6 +532,7 @@ function drawFace(t) {
   for (const k in F) F[k] += (ob[k] - F[k]) * (k === "bocca" ? .4 : .16);
   const S = Math.min(W * .78, H * 1.12, 430), hw = S, hh = S * .7, cx = W / 2, respiro = Math.sin(t / (dorme ? 1700 : 1100)) * S * .008;
   const cy = H / 2 + S * .04 + respiro - F.su * S * .07 + (dorme ? S * .03 : 0), gx = sguardo.x, gy = sguardo.y;
+  if (riempi !== null) riempimento(c, cx, H / 2, Math.min(W, H) / 2, t);
   if (decoro.effetto) decora(c, cx, H / 2, Math.min(W, H * 1.25, 460) / 2, t);   // dietro la testa
   c.save(); c.translate(cx, cy); c.rotate((r === "curious" ? Math.sin(Math.min(1, eta * 4) * 1.57) * (1 - Math.max(0, eta - .8) * 5) * .11 : 0) + gx * .025 + (mood === "error" ? Math.sin(t / 45) * .008 : 0));
   // ombra, antenna, orecchie

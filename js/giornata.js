@@ -7,6 +7,8 @@
 //    liste   = [{ id, lista: "spesa", testo: "latte", fatta: false }]
 // =============================================================================
 import { GIORNI, MESI, giorniTra, nomeFile, pasqua, strumentoDiretto, trovaData } from "./cervello.js";
+import { richiestaFoco } from "./concentrazione.js";
+import { richiestaGioco } from "./giochi.js";
 import { CAPO, CHIAMA, FINE, giornoChiave, materia, pulisci, re, richiestaScuola, senzaArticolo } from "./scuola.js";
 
 // ---------------------------------------------------------------- orario
@@ -89,6 +91,6 @@ export function richiestaGiornata(testo, adesso = new Date(), { liste = [], orar
   if (re(CHIAMA + "(?:(?:(?:a\\s+)?che\\s+livello\\s+(?:sei|siamo|sono|ho|è)|(?:il\\s+)?(?:tuo|mio)\\s+livello|livello)(?:\\s+(?:adesso|ora|arrivat[oi]))?|quanti\\s+punti\\s+(?:ho|hai|abbiamo)|quanti\\s+giorni\\s+di\\s+fila(?:\\s+(?:ho|hai|abbiamo|siamo))?)" + FIN).test(t)) return { tipo: "livello" };
   return null;
 }
-// Tutto quello che Toby capisce senza modello: liste e orario, poi scuola, poi conti, date, file e ricordi.
-export const riconosci = (testo, adesso, file, contesto) => richiestaGiornata(testo, adesso, contesto) || richiestaScuola(testo, adesso, contesto) || strumentoDiretto(testo, adesso, file);
+// Tutto quello che Toby capisce senza modello: timer e giochi, liste e orario, poi scuola, poi conti, date, file e ricordi.
+export const riconosci = (testo, adesso, file, contesto) => richiestaFoco(testo, contesto) || richiestaGioco(testo) || richiestaGiornata(testo, adesso, contesto) || richiestaScuola(testo, adesso, contesto) || strumentoDiretto(testo, adesso, file);
 export const nomeGiorno = (d) => `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;

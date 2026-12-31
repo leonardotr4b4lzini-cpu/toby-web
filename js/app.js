@@ -13,9 +13,11 @@ import { giro, peso } from "./giro.js";
 import { riconosci } from "./giornata.js";
 import { creaStudio } from "./studio.js";
 import { creaLivelli } from "./livelli.js";
+import { creaTimer } from "./timer.js";
+import { creaPartite } from "./partite.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "6.5 telefono";
+const VERSIONE = "6.6 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -82,7 +84,7 @@ function updateChrome() {
   }
   $("sbClock").textContent = ora; $("sbModel").textContent = motore.attivo || "nessun modello"; $("sbState").textContent = $("coreState").textContent; $("sbBackend").textContent = "backend: telefono";
 }
-setInterval(() => { if (!document.hidden) { updateChrome(); if (studio.ogniTanto()) livelli.disegna(); } }, 1000);
+setInterval(() => { if (!document.hidden) { updateChrome(); if (studio.ogniTanto()) { livelli.disegna(); foco.disegna(); } } }, 1000);
 
 // ---------------------------------------------------------------- sezioni (telefono) e schede
 const largo = matchMedia("(min-width: 900px)");
@@ -198,6 +200,8 @@ function chiedi(messaggio, si = "Sì, procedi") {
 
 const livelli = creaLivelli({ el, bott, toast, vista, attivita: activity, memoria: store, scena });
 const studio = creaStudio({ el, bott, svgIcon, toast, chiedi, vista, attivita: activity, memoria: store, premia: livelli.premia });
+const foco = creaTimer({ el, bott, toast, vista, attivita: activity, memoria: store, premia: livelli.premia, scena, materie: () => { const x = studio.perGiro().scuola; return [...new Set([...x.materie, ...x.mazzi, ...Object.values(x.orario).flat()])].sort((a, b) => a.localeCompare(b, "it")); } });
+const partite = creaPartite({ el, bott, attivita: activity, premia: livelli.premia, scena });
 if (largo.matches) $("cresci").open = false;
 $("studioChiudi").onclick = () => vista("chat");
 
@@ -261,6 +265,7 @@ async function accendi(id) {
 function disegnaAbilita() {
   const voci = "speechSynthesis" in window && speechSynthesis.getVoices().some((v) => /^it/i.test(v.lang));
   const A = [
+    ["Concentrazione e giochi", "pronta", "Senza modello: «studio storia per 25 minuti», «quanto ho studiato questa settimana?», «giochiamo», «impiccato»."],
     ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["Scadenze, voti e interrogazioni", "pronta", "Senza modello: «verifica di storia giovedì», «7 in mate», «che voto mi serve per avere 8 in mate?», «interrogami in storia»."], ["Orario, zaino e liste", "pronta", "Senza modello: «lunedì ho mate, storia e arte», «che ore ho domani?», «cosa metto nello zaino?», «aggiungi latte alla spesa»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
     ["Scrivere e chiacchierare", motore.attivo ? "accesa" : "serve un modello", "Con il modello che gira nel telefono.", !!modelli.length && !modelli.some((m) => m.presente)], ["Programmi", "pronta", "Esegue JavaScript in una gabbia: niente internet, massimo 5 secondi, sempre con la tua conferma."],
     ["Voce", voci ? "pronta" : "senza voce italiana", "Legge le risposte con le voci dell'iPhone. Per dettare usa il microfono della tastiera.", !voci],
@@ -287,7 +292,9 @@ if ("speechSynthesis" in window) speechSynthesis.addEventListener?.("voiceschang
 
 // ---------------------------------------------------------------- invio
 async function salvaMemoria() { if (memoria.length > 50) { const via = memoria.length - 50; memoria = memoria.slice(via); inizio = Math.max(0, inizio - via); } await kv.scrivi("memoria", memoria); }
+let apriDopo = 0;   // timer o gioco da aprire dopo la risposta: se scrivi altro non ti sposto
 async function send(text) {
+  clearTimeout(apriDopo);
   text = (text || "").trim(); if (!text) return;
   if (busy) { toast("Sto ancora rispondendo: premi Ferma per interrompermi"); return; }
   if (text.length > 6000) { addMessage("err", "Il messaggio è troppo lungo per il telefono (massimo 6000 caratteri). Salvalo come file e chiedimi di leggerlo."); return; }
@@ -299,9 +306,10 @@ async function send(text) {
   const etichetta = () => "Toby · telefono" + (motore.attivo ? " · " + (eAuto() ? "auto: " : "") + motore.attivo : "");
   const ridisegna = () => { prossimo = 0; if (!ultimoPezzo) return; const g = vicinoFondo(); if (!vivo) { vivo = addMessage("bot", ultimoPezzo, etichetta()); $("thinking").classList.remove("show"); } else { const c = vivo.querySelector(".corpo"); c.replaceChildren(); renderRich(c, ultimoPezzo); } giu(g); };
   const amb = {
-    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase,
+    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase, foco: foco.rispondi, record: partite.frase,
     attivita: activity, chiedi: (m) => chiedi(m), pezzo: (t) => { ultimoPezzo = t; if (!t) { togli(); $("thinking").classList.add("show"); } else if (!prossimo) prossimo = setTimeout(ridisegna, 90); },
   };
+  amb.scuola.timer = foco.acceso();
   try {
     // se serve il modello ed e' spento, lo accendo adesso
     const d = riconosci(text, new Date(), nomiFile, amb.scuola);
@@ -328,6 +336,8 @@ async function send(text) {
     if (document.body.dataset.theme === "amico" && !r.fermato) scena.react(r.riusciti.some((x) => /file/.test(x)) ? "wow" : /\?\s*$/.test(r.testo) ? "curious" : "happy");
     if (voiceOn && r.testo && !r.fermato) speak(r.testo);
     if (r.apri && "interroga" in r.apri) setTimeout(() => { if (!busy) studio.interroga(r.apri.interroga); }, reduced ? 0 : 700);
+    if (r.apri && r.apri.foco) apriDopo = setTimeout(() => { if (!busy && !$("input").value) foco.apri(); }, reduced ? 0 : 1100);
+    if (r.apri && "gioco" in r.apri) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) partite.apri(r.apri.gioco); }, reduced ? 0 : 600);
   } catch (e) {
     togli();
     if (e.serveModello) { const m = addMessage("err", "Per questa domanda mi serve un modello, e nel telefono non ce n'è ancora uno."); m.appendChild(bott("Scegli il modello", () => { showTab("paneModels"); vista("schede"); })); }
@@ -358,13 +368,16 @@ const AIUTO = `Comandi:
 /cartella             i file di Toby
 /studio               scadenze, voti, carte, orario e liste
 /livello              a che livello è il Nucleo
+/timer                concentrazione, con i minuti per materia
+/giochi               impiccato, numero, calcolo veloce
 /nome <nome>          come ti chiami
 /motore auto | cpu    scheda grafica o solo processore
 /config  /log  /backup
 
 Senza comandi: «quanto fa 20% di 350», «crea il file spesa.txt con dentro: latte, pane», «ricordati che…»,
 «verifica di storia giovedì», «7 in mate», «interrogami in storia»,
-«lunedì ho mate, storia e arte», «cosa metto nello zaino?», «aggiungi latte alla spesa»`;
+«lunedì ho mate, storia e arte», «cosa metto nello zaino?», «aggiungi latte alla spesa»,
+«studio storia per 25 minuti», «quanto ho studiato oggi?», «giochiamo»`;
 async function comando(text) {
   if (busy) { toast("Aspetta che finisca la risposta"); return; }
   const [c, ...resto] = text.trim().split(/\s+/), arg = resto.join(" ").trim(), low = arg.toLowerCase(), sys = (t) => { if (!largo.matches) vista("chat"); return addMessage("sys", t); }; activity("comando " + text, "cmd");
@@ -393,6 +406,8 @@ async function comando(text) {
     case "/note": sys(note.length ? "Ricordi:\n" + note.map((n, i) => `${i + 1}. ${n}`).join("\n") + "\n\nPer toglierne uno: /dimentica <numero>" : "Nessun ricordo. Scrivi «ricordati che…» oppure /ricorda <testo>."); break;
     case "/ricorda": if (arg) await send("Ricordati che " + arg.replace(/\?/g, "")); else sys("Scrivi /ricorda seguito da cosa ricordare."); break;
     case "/dimentica": if (/^\d+$/.test(arg)) await send("dimentica il ricordo " + arg); else sys("Scrivi /dimentica seguito dal numero del ricordo (vedi /note)."); break;
+    case "/giochi": partite.apri(low); break;
+    case "/timer": foco.apri(); break;
     case "/livello": sys(livelli.frase().replace(/\*\*/g, "")); break;
     case "/studio": vista("studio"); break;
     case "/cartella": case "/file": openFolders(); break;
@@ -440,7 +455,7 @@ $("fImport").onchange = async (e) => {
 };
 $("fRestore").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; ricordi, scadenze, voti, carte e liste si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await studio.ricarica(); await livelli.ricarica(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi, ${r.messaggi} messaggi e ${r.scuola} voci tra scuola e liste`, 3600); }
+  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; ricordi, scadenze, voti, carte, liste e minuti di studio si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await studio.ricarica(); await livelli.ricarica(); await foco.ricarica(); await partite.ricarica(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi, ${r.messaggi} messaggi e ${r.scuola} voci tra scuola e liste`, 3600); }
   catch (x) { $("fReason").textContent = "Copia non rimessa: " + x.message; }
 };
 
@@ -501,7 +516,7 @@ addEventListener("pagehide", nascosta);
 async function avvio() {
   const t0 = performance.now(); applyTheme(store.get("tobyTheme", "saggio")); showTab(TABS.some((t) => t.dataset.pane === store.get("tobyTab")) ? store.get("tobyTab") : "paneModels"); vista("chat"); scena.startScene(); import("./nucleo3d.js").catch(() => {});
   const via = () => { const s = $("splash"); if (s && !s.classList.contains("done")) { s.classList.add("done"); setTimeout(() => s.remove(), 600); } }; setTimeout(via, 2600);
-  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); await studio.ricarica(); await livelli.ricarica(); }
+  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); await studio.ricarica(); await livelli.ricarica(); await foco.ricarica(); await partite.ricarica(); }
   catch (e) { addMessage("err", "Non riesco ad aprire la memoria del telefono: " + (e && e.message || e) + "\nSe sei in navigazione privata, apri Toby in una scheda normale."); }
   mostraStoria(); updateVoiceButton(); updateChrome(); const sw = serviceWorker();
   const caduto = motore.caduta(); motore.dimenticaCaduta(); if (caduto) motore.segnaPesante(caduto);

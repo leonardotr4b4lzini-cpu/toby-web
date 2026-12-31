@@ -20,7 +20,7 @@ export function creaLivelli({ el, bott, toast, vista, attivita, memoria, scena }
   function disegna() {
     const n = K.livello(s.punti), l = K.LIVELLI[n - 1], d = K.LIVELLI[n], fila = K.filaOra(s, new Date()), barra = el("div", "avanti"), i = el("i"); i.style.width = (d ? 100 * (s.punti - l.da) / (d.da - l.da) : 100) + "%"; barra.appendChild(i);
     $("cresciTitolo").replaceChildren(el("b", "", `Livello ${n} · ${l.nome}`), el("small", "", fila ? `${fila} ${fila === 1 ? "giorno" : "giorni di fila"}` : `${s.punti} punti`));
-    $("cresciCorpo").replaceChildren(barra, el("p", "hint", d ? `${s.punti} punti. Te ne ${d.da - s.punti === 1 ? "manca 1" : "mancano " + (d.da - s.punti)} per «${d.nome}».` : `${s.punti} punti: hai sbloccato tutto.`), ...gruppo("Effetto", "effetto"), ...gruppo("Colore", "colore"), el("p", "hint", `Guadagni punti ripassando le carte, preparando lo zaino, segnando voti e scadenze e parlando con Toby. Il primo gesto del giorno vale di più se torni ogni giorno.${s.record > 1 ? ` Record: ${s.record} giorni di fila.` : ""}`));
+    $("cresciCorpo").replaceChildren(barra, el("p", "hint", d ? `${s.punti} punti. Te ne ${d.da - s.punti === 1 ? "manca 1" : "mancano " + (d.da - s.punti)} per «${d.nome}».` : `${s.punti} punti: hai sbloccato tutto.`), ...gruppo("Effetto", "effetto"), ...gruppo("Colore", "colore"), el("p", "hint", `Guadagni punti studiando con il timer, ripassando le carte, preparando lo zaino, segnando voti e scadenze e parlando con Toby. Il primo gesto del giorno vale di più se torni ogni giorno.${s.record > 1 ? ` Record: ${s.record} giorni di fila.` : ""}`));
   }
   // Aggiunge i punti di un evento e festeggia se si sale di livello. Non deve mai disturbare chi la chiama.
   async function premia(...eventi) {

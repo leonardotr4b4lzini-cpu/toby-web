@@ -39,7 +39,11 @@ async function diretto(d, amb) {
   const no = (r) => (r.declined ? "Va bene, non tocco niente." : "Non ci sono riuscito: " + r.error + ".");
   switch (d.tipo) {
     case "senza_internet": return `Qui nel telefono lavoro senza internet, quindi ${d.cosa} non posso saperlo. Preferisco dirtelo che inventare.`;
-    case "sveglia": return "Dal telefono non posso impostare sveglie, timer o promemoria con avviso: usa l'app Orologio. Le scadenze invece le tengo io: scrivi «verifica di storia giovedì» e le vedi ogni volta che mi apri.";
+    case "sveglia": return "Dal telefono non posso impostare sveglie o promemoria con avviso: usa l'app Orologio. Un timer sì, ma devi tenermi aperto: «timer di 25 minuti». Le scadenze invece le tengo io: scrivi «verifica di storia giovedì» e le vedi ogni volta che mi apri.";
+    // --- timer e giochi
+    case "foco_via": case "foco_basta": case "foco_ferma": case "foco_riprendi": case "foco_manca": case "foco_quanto": case "foco_apri": { const f = await amb.foco(d); if (d.tipo === "foco_apri" || (d.tipo === "foco_via" && /^(?:Via|Buona)/.test(f))) amb.apri = { foco: true }; return f; }
+    case "gioco": amb.apri = { gioco: d.gioco }; return d.gioco ? "Apro il gioco. In bocca al lupo!" : "Volentieri! Scegli tu: impiccato, indovina il numero o calcolo veloce.";
+    case "record": return amb.record();
     // --- orario e zaino
     case "orario": { const r = await usa("save_timetable", { day: d.giorno, lessons: d.ore }, amb), g = C.GIORNI[d.giorno]; return !r.ok ? no(r) : d.ore.length ? `Orario di **${g}** salvato: ${G.scriviOre(d.ore)}.\nQuando vuoi chiedimi «cosa metto nello zaino?».` : `Va bene: ${g} niente lezioni.`; }
     case "settimana": {

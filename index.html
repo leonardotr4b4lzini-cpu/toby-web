@@ -76,7 +76,9 @@
         <div class="core-label"><div class="name">TOBY</div><div class="state" id="coreState">in attesa</div></div>
       </div>
     </div>
+    <details class="cresci" id="foco" open><summary id="focoTitolo"></summary><div id="focoCorpo"></div></details>
     <details class="cresci" id="cresci" open><summary id="cresciTitolo"></summary><div id="cresciCorpo"></div></details>
+    <button type="button" class="gioca" id="giocaBtn">Giochi</button>
     <div class="stats">
       <div class="stat"><span>Modello</span><span id="stModel">–</span></div>
       <div class="stat"><span>Modalità</span><span id="stMode">telefono</span></div>
@@ -108,6 +110,7 @@
   <section class="panel chat" aria-label="Conversazione">
     <h2>Conversazione</h2>
     <div class="banner" id="banner"><div class="b-text"><span class="b-kick" id="bKick"></span><span class="b-title" id="bTitle"></span><span class="b-meta" id="bMeta"><canvas id="bMoon" width="44" height="44" aria-hidden="true"></canvas><span id="bMoonTxt"></span></span></div><div class="core-dock" id="coreDock"></div></div>
+    <button class="scad-bar foco-bar" id="focoBar" type="button" hidden></button>
     <button class="scad-bar" id="scadBar" type="button" hidden></button>
     <div class="face-wrap" id="faceWrap" title="Accarezzami!"><canvas id="face" aria-hidden="true"></canvas></div>
     <div id="log" role="log" aria-live="polite">
@@ -176,6 +179,8 @@
       <div class="pane" id="paneQuick" role="tabpanel" aria-labelledby="tabQuick" hidden>
         <div class="quick">
           <button type="button" data-cmd="/studio">Studio</button>
+          <button type="button" data-cmd="/timer">Timer</button>
+          <button type="button" data-cmd="/giochi">Giochi</button>
           <button type="button" data-text="Mostrami i file">File</button>
           <button type="button" data-cmd="/memoria clear">Nuova chat</button>
           <button type="button" data-cmd="/memoria">Memoria</button>
@@ -205,6 +210,10 @@
   <h3 id="confirmTitle">Conferma richiesta</h3>
   <p id="confirmText"></p>
   <div class="row"><button id="confirmNo" type="button">No</button><button class="primary" id="confirmYes" type="button">Sì, procedi</button></div>
+</dialog>
+<dialog id="gioco" aria-labelledby="giocoTitolo">
+  <h3 id="giocoTitolo">Giochi</h3><button class="xclose" id="giocoClose" type="button" aria-label="Chiudi">✕</button>
+  <div id="giocoCorpo" tabindex="-1"></div>
 </dialog>
 <dialog id="folders" aria-labelledby="foldersTitle">
   <button class="xclose" id="fClose" type="button" aria-label="Chiudi">✕</button>
