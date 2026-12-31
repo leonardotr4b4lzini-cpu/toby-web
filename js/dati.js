@@ -6,6 +6,7 @@
 //            un file eliminato va nella cartella "Archivio/".
 // =============================================================================
 import { percorsoSicuro } from "./cervello.js";
+import { sana, unisci } from "./crescita.js";
 
 let base = null;
 function apri() {
@@ -34,9 +35,9 @@ export const kv = {
   scrivi: (k, v) => fai("kv", "readwrite", (s) => s.put(v, k)),
 };
 
-// Elenchi della scuola ("scadenze", "voti", "carte"): ogni voce ha un id. Le modifiche passano una alla volta, cosi' non se ne perde nessuna.
+// Elenchi ("scadenze", "voti", "carte", "liste"): ogni voce ha un id. Le modifiche passano una alla volta, cosi' non se ne perde nessuna.
 let fila = Promise.resolve();
-const inFila = (f) => { const p = fila.then(f); fila = p.catch(() => {}); return p; };
+export const inFila = (f) => { const p = fila.then(f); fila = p.catch(() => {}); return p; };
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export const MASSIMO = 2000;   // voci per elenco
 export const elenco = (chiave) => ({
@@ -49,10 +50,11 @@ export const elenco = (chiave) => ({
   togli: (ids) => inFila(async () => { const via = new Set([].concat(ids)); await kv.scrivi(chiave, (await kv.leggi(chiave, [])).filter((x) => !via.has(x.id))); }),
   cambia: (id, campi) => inFila(async () => { await kv.scrivi(chiave, (await kv.leggi(chiave, [])).map((x) => (x.id === id ? { ...x, ...campi, id } : x))); }),
 });
-export const scadenze = elenco("scadenze"), voti = elenco("voti"), carte = elenco("carte");
+export const scadenze = elenco("scadenze"), voti = elenco("voti"), carte = elenco("carte"), liste = elenco("liste");
 // Controlla le voci di una copia: tiene solo quelle scritte bene, con i soli campi conosciuti.
 const testoCorto = (x, n) => (typeof x === "string" && x.trim() ? x.slice(0, n) : null), giornoOk = (x) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null), intero = (x) => (Number.isInteger(x) && x >= 0 ? x : 0);
 const FORME = {
+  liste: (x) => { const lista = testoCorto(x.lista, 30), testo = testoCorto(x.testo, 100); return lista && testo && { lista, testo, fatta: x.fatta === true }; },
   scadenze: (x) => { const testo = testoCorto(x.testo, 120), data = giornoOk(x.data); return testo && data && { testo, data }; },
   voti: (x) => { const materia = testoCorto(x.materia, 40), data = giornoOk(x.data); return materia && data && typeof x.voto === "number" && x.voto > 0 && x.voto <= 10 && { materia, voto: x.voto, data }; },
   carte: (x) => { const mazzo = testoCorto(x.mazzo, 40), domanda = testoCorto(x.domanda, 300), risposta = testoCorto(x.risposta, 600); return mazzo && domanda && risposta && { mazzo, domanda, risposta, livello: Math.min(5, intero(x.livello)), giuste: intero(x.giuste), sbagliate: intero(x.sbagliate), ...(giornoOk(x.prossima) ? { prossima: x.prossima } : {}) }; },
@@ -93,7 +95,7 @@ export const file = {
 export async function creaCopia() {
   const nomi = await file.nomi(), f = {};
   for (const n of nomi) f[n] = await file.leggi(n);
-  return JSON.stringify({ toby: "telefono", versione: 1, data: new Date().toISOString(), memoria: await kv.leggi("memoria", []), note: await kv.leggi("note", []), scadenze: await scadenze.tutte(), voti: await voti.tutte(), carte: await carte.tutte(), obiettivi: await kv.leggi("obiettivi", {}), file: f }, null, 1);
+  return JSON.stringify({ toby: "telefono", versione: 1, data: new Date().toISOString(), memoria: await kv.leggi("memoria", []), note: await kv.leggi("note", []), scadenze: await scadenze.tutte(), voti: await voti.tutte(), carte: await carte.tutte(), liste: await liste.tutte(), obiettivi: await kv.leggi("obiettivi", {}), orario: await kv.leggi("orario", {}), materiale: await kv.leggi("materiale", {}), crescita: sana(await kv.leggi("crescita", {})), file: f }, null, 1);
 }
 // Rimette una copia: i file che ci sono gia' e sono diversi finiscono prima nell'Archivio.
 export async function rimettiCopia(testo) {
@@ -113,5 +115,10 @@ export async function rimettiCopia(testo) {
     if (nuove.length) await kv.scrivi(k, [...ora, ...nuove].slice(0, MASSIMO)); scuola += nuove.length;
   });
   if (c.obiettivi && typeof c.obiettivi === "object") { const o = Object.entries(c.obiettivi).filter(([m, v]) => m.length <= 40 && typeof v === "number" && v >= 1 && v <= 10); await kv.scrivi("obiettivi", { ...Object.fromEntries(o), ...await kv.leggi("obiettivi", {}) }); }
+  if (c.orario && typeof c.orario === "object" && !Object.values(await kv.leggi("orario", {})).some((x) => x.length)) {   // l'orario che c'e' gia' vince
+    const o = {}; for (let g = 1; g <= 6; g++) { const v = Array.isArray(c.orario[g]) ? c.orario[g].map((m) => testoCorto(m, 40)).filter(Boolean).slice(0, 10) : []; if (v.length) o[g] = v; } await kv.scrivi("orario", o);
+  }
+  if (c.materiale && typeof c.materiale === "object") await kv.scrivi("materiale", { ...Object.fromEntries(Object.entries(c.materiale).filter(([m, v]) => m.length <= 40 && testoCorto(v, 120)).slice(0, 60)), ...await kv.leggi("materiale", {}) });
+  if (c.crescita) await inFila(async () => kv.scrivi("crescita", unisci(await kv.leggi("crescita", {}), c.crescita)));
   return { scuola, file: buoni.length, note: note.length, messaggi: messaggi.length };
 }

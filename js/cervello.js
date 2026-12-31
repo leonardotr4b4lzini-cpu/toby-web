@@ -231,13 +231,14 @@ const PP = "[oaie]\\b";
 const BUGIE = [
   [new RegExp(`\\b(?:ho|è stat[oa]|sono stat[ie])\\b[^.!?\\n]{0,40}\\b(?:creat|scritt|salvat|aggiornat|modificat|generat)${PP}[^!?\\n]{0,60}(?:\\bfile\\b|\\bdocumento\\b|\\.[a-z][a-z0-9]{1,4}\\b)`, "i"), ["write_file", "append_file"]],
   [new RegExp(`\\bfile\\b[^.!?\\n]{0,50}\\b(?:è stato|creat|salvat)[^.!?\\n]{0,20}\\b(?:creat|scritt|salvat|aggiornat|modificat)${PP}`, "i"), ["write_file", "append_file"]],
-  [new RegExp(`\\b(?:ho|è stat[oa]|sono stat[ie])\\b[^.!?\\n]{0,30}\\b(?:cancellat|eliminat|rimoss|archiviat)${PP}`, "i"), ["delete_file", "delete_note", "delete_deadline", "delete_grade"]],
+  [new RegExp(`\\b(?:ho|è stat[oa]|sono stat[ie])\\b[^.!?\\n]{0,30}\\b(?:cancellat|eliminat|rimoss|archiviat)${PP}`, "i"), ["delete_file", "delete_note", "delete_deadline", "delete_grade", "delete_list_item"]],
   [new RegExp(`\\b(?:ho|l'ho|me l[oa] sono|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:annotat|segnat|memorizzat)${PP}`, "i"), ["save_note", "save_deadline", "save_grade", "save_card"]],
   [new RegExp(`\\b(?:ho|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:aggiunt|registrat|inserit)${PP}[^.!?\\n]{0,50}\\b(?:scadenz[ae]|vot[oi]|calendario|agenda|verifica|interrogazione)\\b`, "i"), ["save_deadline", "save_grade"]],
+  [new RegExp(`\\bho\\b[^.!?\\n]{0,40}\\b(?:aggiunt|mess|inserit)${PP}[^.!?\\n]{0,50}\\b(?:(?:alla|nella|tua) lista|list[ae] della spesa|(?:alla|nella) spesa|cose da fare|(?:nell'|all'|nel tuo )orario|zaino)`, "i"), ["save_list_item", "save_timetable", "save_material"]],
   [new RegExp(`\\b(?:ho|è stat[oa])\\b[^.!?\\n]{0,20}\\b(?:eseguit|lanciat)${PP}[^.!?\\n]{0,30}\\b(?:codice|programma|script)\\b`, "i"), ["run_code"]],
   [new RegExp(`\\b(?:ho|è stat[oa]|ti ho)\\b[^.!?\\n]{0,30}\\b(?:impostat|programmat|attivat|inviat|mandat|spedit)${PP}[^.!?\\n]{0,40}\\b(?:sveglia|promemoria|notifica|timer|email|e-mail|mail|messaggio)\\b`, "i"), []],
   [new RegExp(`\\bho\\b[^.!?\\n]{0,20}\\b(?:cercat|trovat|controllat)${PP}[^.!?\\n]{0,30}\\b(?:su internet|sul web|online|in rete|su google)\\b`, "i"), []],
-  [/✅\s*fatto/i, ["write_file", "append_file", "delete_file", "save_note", "delete_note", "run_code", "save_deadline", "delete_deadline", "save_grade", "delete_grade", "save_card"]],
+  [/✅\s*fatto/i, ["write_file", "append_file", "delete_file", "save_note", "delete_note", "run_code", "save_deadline", "delete_deadline", "save_grade", "delete_grade", "save_card", "save_list_item", "check_list_item", "delete_list_item", "save_timetable", "save_material"]],
 ];
 const DECISIONE_RE = /\b(?:annullat|rifiutat|confermat|autorizzat|negat)[oaie]\s+dall'utente\b|\bhai\s+(?:\w+\s+)?(?:annullato|rifiutato|confermato|autorizzato)\b/i;
 // Riceve la risposta, gli strumenti riusciti e se c'e' stata una vera conferma. Restituisce "" se va bene, altrimenti il motivo.

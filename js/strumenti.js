@@ -5,8 +5,9 @@
 //  Le azioni importanti (sovrascrivere, eliminare, eseguire codice) chiedono
 //  conferma nella pagina: se nessuno risponde in 5 minuti vale NO.
 // =============================================================================
-import { calcola, dataLunga, nomeFile, numeroItaliano, percorsoSicuro } from "./cervello.js";
-import { file, kv, scadenze, voti, carte } from "./dati.js";
+import { GIORNI, calcola, dataLunga, nomeFile, numeroItaliano, percorsoSicuro } from "./cervello.js";
+import { file, kv, scadenze, voti, carte, liste } from "./dati.js";
+import { cercaVoci, scriviOre, vociDi } from "./giornata.js";
 import { daChiave, inOrdine, maiuscola, scriviVoto } from "./scuola.js";
 
 const S = (nome, descrizione, proprieta = {}, obbligatori = []) => ({ type: "function", function: { name: nome, description: descrizione, parameters: { type: "object", properties: proprieta, required: obbligatori } } });
@@ -115,6 +116,26 @@ export async function esegui(nome, a, chiedi) {
         await voti.togli(v.id); return { ok: true, subject: v.materia, grade: v.voto };
       }
       case "save_card": { const c = { mazzo: testoObbligatorio(a, "deck").slice(0, 40), domanda: testoObbligatorio(a, "question").slice(0, 300), risposta: testoObbligatorio(a, "answer").slice(0, 600) }; await carte.aggiungi(c); return { ok: true, deck: c.mazzo }; }
+      // --- orario, zaino e liste
+      case "save_timetable": {
+        const g = Number(a.day), o = await kv.leggi("orario", {}), prima = o[g] || []; if (!(g >= 1 && g <= 6) || !Array.isArray(a.lessons)) throw new Error("giorno non valido");
+        if (prima.length && prima.join() !== a.lessons.join() && !await chiedi(`Cambio l'orario di ${GIORNI[g]}?\nAdesso: ${scriviOre(prima)}\nNuovo: ${scriviOre(a.lessons) || "nessuna lezione"}`)) return { ok: false, declined: true, error: "l'utente ha detto di no" };
+        await kv.scrivi("orario", { ...o, [g]: a.lessons }); return { ok: true, day: g, lessons: a.lessons };
+      }
+      case "list_timetable": return { ok: true, timetable: await kv.leggi("orario", {}), material: await kv.leggi("materiale", {}) };
+      case "save_material": { const m = testoObbligatorio(a, "subject").slice(0, 40), s = testoObbligatorio(a, "text").slice(0, 120); await kv.scrivi("materiale", { ...await kv.leggi("materiale", {}), [m]: s }); return { ok: true, subject: m, text: s }; }
+      case "save_list_item": {
+        const l = testoObbligatorio(a, "list").slice(0, 30), gia = await liste.tutte(), v = (Array.isArray(a.items) ? a.items : []).filter((x) => typeof x === "string" && x.trim()), nuove = v.filter((x, i) => v.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i && !gia.some((y) => y.lista === l && !y.fatta && y.testo.toLowerCase() === x.toLowerCase()));
+        const riprese = gia.filter((y) => y.lista === l && y.fatta && nuove.some((x) => x.toLowerCase() === y.testo.toLowerCase())); for (const y of riprese) await liste.cambia(y.id, { fatta: false });   // c'era gia' spuntata: torna da prendere
+        const vere = nuove.filter((x) => !riprese.some((y) => y.testo.toLowerCase() === x.toLowerCase())); if (vere.length) await liste.aggiungi(vere.map((x) => ({ lista: l, testo: x.slice(0, 100), fatta: false }))); return { ok: true, list: l, added: nuove, open: (await liste.tutte()).filter((x) => x.lista === l && !x.fatta).length };
+      }
+      case "list_items": return { ok: true, items: await liste.tutte() };
+      case "check_list_item": { const x = (await liste.tutte()).find((y) => y.id === a.id); if (!x) return { ok: false, error: "non trovo questa voce" }; await liste.cambia(x.id, { fatta: true }); return { ok: true, item: x.testo, list: x.lista, open: (await liste.tutte()).filter((y) => y.lista === x.lista && !y.fatta).length }; }
+      case "delete_list_item": {
+        const tutte = vociDi(await liste.tutte(), a.list), v = a.done ? tutte.filter((x) => x.fatta) : cercaVoci(tutte, String(a.text || "")).slice(0, 1); if (!v.length) return { ok: false, vuoto: true, error: "non trovo niente da togliere" };
+        if (!await chiedi(v.length === 1 ? `Tolgo «${v[0].testo}» dalla lista ${a.list}?` : `Tolgo ${v.length} voci spuntate dalla lista ${a.list}?`)) return { ok: false, declined: true, error: "l'utente ha detto di no" };
+        await liste.togli(v.map((x) => x.id)); return { ok: true, removed: v.map((x) => x.testo) };
+      }
       case "calculate": { const e = testoObbligatorio(a, "expression"); return { ok: true, expression: e, result: numeroItaliano(calcola(e)) }; }
       case "get_datetime": { const d = new Date(); return { ok: true, date: dataLunga(d), time: d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) }; }
       case "run_code": {

@@ -8,17 +8,19 @@
 // =============================================================================
 import * as C from "./cervello.js";
 import * as S from "./scuola.js";
+import * as G from "./giornata.js";
 import { definizioniPer, esegui } from "./strumenti.js";
 import { CONTESTO, MAX_RISPOSTA } from "./motore.js";
 
 const GIRI = 6, CHIAMATE = 12;
 const scegli = (v) => v[Math.floor(Math.random() * v.length)];
+const SENZA_ORARIO = "Non so ancora il tuo orario. Scrivimi un giorno alla volta, per esempio «lunedì ho mate, 2 ore di storia e arte», oppure compilalo in Studio, scheda Orario.";
 const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // amb = { motore, attivita(testo, classe), passo(nome), chiedi(msg), pezzo(testo|null), segnale, note, nome, memoria, inizio, fatti, nomiFile }
 // Restituisce { testo, verificata, diretto, inizio, riusciti, tempi }
 export async function giro(domanda, amb) {
-  const d = S.riconosci(domanda, new Date(), amb.nomiFile, amb.scuola);
+  const d = G.riconosci(domanda, new Date(), amb.nomiFile, amb.scuola);
   if (d && !["componi", "con_file"].includes(d.tipo)) return { testo: await diretto(d, amb), verificata: true, diretto: true, apri: amb.apri || null, inizio: amb.inizio, riusciti: amb.riusciti || [] };
   return conModello(domanda, d, amb);
 }
@@ -38,6 +40,31 @@ async function diretto(d, amb) {
   switch (d.tipo) {
     case "senza_internet": return `Qui nel telefono lavoro senza internet, quindi ${d.cosa} non posso saperlo. Preferisco dirtelo che inventare.`;
     case "sveglia": return "Dal telefono non posso impostare sveglie, timer o promemoria con avviso: usa l'app Orologio. Le scadenze invece le tengo io: scrivi «verifica di storia giovedì» e le vedi ogni volta che mi apri.";
+    // --- orario e zaino
+    case "orario": { const r = await usa("save_timetable", { day: d.giorno, lessons: d.ore }, amb), g = C.GIORNI[d.giorno]; return !r.ok ? no(r) : d.ore.length ? `Orario di **${g}** salvato: ${G.scriviOre(d.ore)}.\nQuando vuoi chiedimi «cosa metto nello zaino?».` : `Va bene: ${g} niente lezioni.`; }
+    case "settimana": {
+      const o = (await usa("list_timetable", {}, amb)).timetable, v = [1, 2, 3, 4, 5, 6].filter((g) => (o[g] || []).length);
+      return v.length ? "Il tuo orario:\n" + v.map((g) => `- **${maiuscola(C.GIORNI[g])}**: ${G.scriviOre(o[g])}`).join("\n") : SENZA_ORARIO;
+    }
+    case "giornata": {
+      const r = await usa("list_timetable", {}, amb), ore = r.timetable[d.giorno.getDay()] || [], k = S.giornoChiave(d.giorno), imp = (await usa("list_deadlines", {}, amb)).deadlines.filter((s) => s.data === k), f = G.festa(d.giorno), vuoto = !Object.values(r.timetable).some((x) => x.length), q = S.quando(d.giorno, new Date()), titolo = maiuscola(G.nomeGiorno(d.giorno)) + (/^tra/.test(q) ? "" : ` (${q})`);
+      const scuola = f && f.certa ? `è ${f.nome}, quindi niente scuola.` : ore.length ? (f ? `di solito sono ${f.nome}. L'orario normale sarebbe: ${G.scriviOre(ore)}.` : `${ore.length === 1 ? "1 ora" : ore.length + " ore"}. ${maiuscola(G.scriviOre(ore))}.`) : vuoto ? "non so ancora il tuo orario. Scrivimi «lunedì ho mate, storia e arte»." : "nessuna lezione.";
+      return `**${titolo}**: ${scuola}` + (imp.length ? "\nHai anche:\n" + imp.map((s) => `- ${s.testo}`).join("\n") : vuoto ? "" : "\nNessuna scadenza per quel giorno.");
+    }
+    case "zaino": {
+      const r = await usa("list_timetable", {}, amb), g = d.giorno || G.prossimaScuola(r.timetable, new Date()); if (!g) return SENZA_ORARIO;
+      const f = G.festa(g); if (f && f.certa) return `${maiuscola(G.nomeGiorno(g))} è ${f.nome}: niente scuola, niente zaino.`;
+      const v = G.zaino(r.timetable, r.material, g); if (!v.length) return `Per ${G.nomeGiorno(g)} non ho lezioni, quindi niente zaino.`;
+      const k = S.giornoChiave(g), imp = (await usa("list_deadlines", {}, amb)).deadlines.filter((s) => s.data === k); return `Zaino per **${G.nomeGiorno(g)}**:\n` + v.map((x) => `- ${maiuscola(x.materia)}${x.serve ? ": " + x.serve : ""}`).join("\n") + (imp.length ? "\n\nQuel giorno hai: " + imp.map((s) => s.testo).join(", ") + "." : "") + "\n\nLe spunte sono in Studio, scheda Orario.";
+    }
+    case "materiale": { const r = await usa("save_material", { subject: d.materia, text: d.serve }, amb); return r.ok ? `Va bene: quando hai ${d.materia} nello zaino ti metto anche «${r.text}».` : no(r); }
+    // --- liste
+    case "lista_piu": { const r = await usa("save_list_item", { list: d.lista, items: d.voci }, amb); return !r.ok ? no(r) : r.added.length ? `Aggiunto a **${d.lista}**: ${r.added.join(", ")}. ${r.open === 1 ? "C'è 1 voce" : `Ci sono ${r.open} voci`} nella lista.` : `C'era già, in **${d.lista}**: ${d.voci.join(", ")}.`; }
+    case "lista": { const v = G.vociDi((await usa("list_items", {}, amb)).items, d.lista), a = v.filter((x) => !x.fatta); return a.length ? `**${maiuscola(d.lista)}**:\n` + a.map((x) => `- ${x.testo}`).join("\n") + (v.length > a.length ? `\n\nGià spuntate: ${v.length - a.length}.` : "") : v.length ? `In **${d.lista}** hai già spuntato tutto.` : `La lista **${d.lista}** è vuota. Scrivimi «aggiungi ${d.lista === "spesa" ? "latte alla spesa" : d.lista === "cose da fare" ? "riordinare la camera alle cose da fare" : `qualcosa alla lista ${d.lista}`}».`; }
+    case "liste": { const v = (await usa("list_items", {}, amb)).items; return "Le tue liste:\n" + G.nomiListe(v).map((l) => { const a = G.vociDi(v, l).filter((x) => !x.fatta); return `- **${maiuscola(l)}**: ${a.length ? a.slice(0, 6).map((x) => x.testo).join(", ") + (a.length > 6 ? ` e altre ${a.length - 6}` : "") : "vuota"}`; }).join("\n"); }
+    case "lista_fatta": { if (!d.id) return `Non trovo «${d.testo}» nelle liste, quindi non ho spuntato niente.`; const r = await usa("check_list_item", { id: d.id }, amb); return r.ok ? `Spuntato: ${r.item}. ${r.open ? (r.open === 1 ? "Resta 1 voce" : `Restano ${r.open} voci`) + ` in ${r.list}.` : `Hai finito la lista ${r.list}!`}` : no(r); }
+    case "lista_meno": case "lista_pulisci": { const r = await usa("delete_list_item", { list: d.lista, text: d.cerca, done: d.tipo === "lista_pulisci" }, amb); return r.ok ? `Tolto da ${d.lista}: ${r.removed.join(", ")}.` : r.vuoto ? (d.cerca ? `Non trovo «${d.cerca}» in ${d.lista}, quindi non ho tolto niente.` : `In ${d.lista} non c'è niente di spuntato.`) : no(r); }
+    case "livello": return amb.livello();
     // --- scadenze
     case "scadenza": {
       if (d.passata) return `Il ${C.dataLunga(d.giorno)} è già passato, quindi non l'ho segnata. Mi ridici la data?`;

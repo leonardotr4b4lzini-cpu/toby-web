@@ -5,7 +5,7 @@
 //  Medie, voti che servono e ripasso li calcola il codice, mai il modello.
 //  Prove in prove/scuola.test.mjs.
 // =============================================================================
-import { trovaData, giorniTra, nomeFile, strumentoDiretto, numeroItaliano } from "./cervello.js";
+import { trovaData, giorniTra, nomeFile, numeroItaliano } from "./cervello.js";
 
 // ---------------------------------------------------------------- piccoli aiuti
 const due = (n) => String(n).padStart(2, "0");
@@ -14,10 +14,10 @@ export function daChiave(k) {                                                   
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(k)); if (!m) return null;
   const d = new Date(+m[1], +m[2] - 1, +m[3]); return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null;
 }
-const pulisci = (s) => String(s).replace(/\s+/g, " ").replace(/^[\s,;:.\-]+|[\s,;:.!\-]+$/g, "").trim();
+export const pulisci = (s) => String(s).replace(/\s+/g, " ").replace(/^[\s,;:.\-]+|[\s,;:.!\-]+$/g, "").trim();
 export const maiuscola = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const FINE = "(?![\\p{L}\\d])", CAPO = "(?<![\\p{L}\\d])";     // confini di parola che capiscono anche le lettere accentate
-const re = (s, f = "iu") => new RegExp(s, f);
+export const FINE = "(?![\\p{L}\\d])", CAPO = "(?<![\\p{L}\\d])";     // confini di parola che capiscono anche le lettere accentate
+export const re = (s, f = "iu") => new RegExp(s, f);
 
 // ---------------------------------------------------------------- materie
 const MATERIE = {
@@ -29,7 +29,7 @@ const MATERIE = {
   "telecomunicazioni": "telecomunicazioni|tlc", "psicologia": "psicologia", "condotta": "condotta|comportamento",
 };
 const ALIAS = Object.entries(MATERIE).flatMap(([nome, v]) => v.split("|").map((a) => [a, nome])).sort((a, b) => b[0].length - a[0].length);
-const senzaArticolo = (s) => pulisci(s).toLowerCase().replace(/^(?:l['’]|(?:il|lo|la|le|i|gli)\s+)/i, "");
+export const senzaArticolo = (s) => pulisci(s).toLowerCase().replace(/^(?:l['’]|(?:il|lo|la|le|i|gli)\s+)/i, "");
 // Nome della materia: "mate" -> "matematica". Se non la conosco cerca tra quelle gia' usate, altrimenti null.
 export function materia(s, usate = []) {
   const t = senzaArticolo(s); if (!t) return null;
@@ -131,7 +131,7 @@ export function carteDaTesto(testo) {
 }
 
 // ---------------------------------------------------------------- capire le frasi
-const CHIAMA = "^(?:(?:ehi|hey|ciao|ok)[ ,]+)?(?:toby[ ,:!]+)?(?:per favore[ ,]+)?(?:puoi\\s+|potresti\\s+)?";
+export const CHIAMA = "^(?:(?:ehi|hey|ciao|ok)[ ,]+)?(?:toby[ ,:!]+)?(?:per favore[ ,]+)?(?:puoi\\s+|potresti\\s+)?";
 const IMPEGNO = "(?:verific(?:a|he)|interrogazion[ei]|compit[oi](?:\\s+in\\s+classe)?|esam[ei]|test|quiz|consegn[ae]|scadenz[ae]|appuntament[oi]|recuper[oi]|relazion[ei]|progett[oi]|ricerc(?:a|he)|presentazion[ei]|gita|gite|visit[ae]|partit[ae]|allenament[oi]|compleann[oi]|riunion[ei]|colloqui[oi]?|simulazion[ei]|olimpiadi|gar[ae]|impegn[oi]|promemoria|tesin[ae])";
 const VERBO_SCAD = "(?:ricordami|ricordati|segnami|segnati|segna|aggiungi(?:mi)?|annota(?:ti|mi)?|metti(?:mi)?|imposta(?:mi)?|crea(?:mi)?|fissa(?:mi)?)";
 const NO_SCAD = re(CAPO + "(?:perché|perche|come|aiut\\p{L}*|spieg\\p{L}*|consigli\\p{L}*|vorrei|potrei|dovrei|cosa|quando|sveglia|timer|andat[oa]|stat[oa]|fatt[oa])" + FINE);
@@ -199,7 +199,5 @@ export function richiestaScuola(testo, adesso = new Date(), { scadenze = [], mat
 }
 const d2 = (s, oggi) => { const d = staccaData(s, oggi); return d ? d.resto : ""; };   // "domani ho la verifica": guarda la frase senza la data
 
-// Tutto quello che Toby capisce senza modello: prima la scuola, poi conti, date, file e ricordi.
-export const riconosci = (testo, adesso, file, scuola) => richiestaScuola(testo, adesso, scuola) || strumentoDiretto(testo, adesso, file);
 // Le prossime scadenze in poche parole, per le istruzioni del modello.
 export const perIlModello = (scadenze, oggi) => prossime(scadenze, oggi).slice(0, 5).map((s) => `${s.testo}: ${quando(daChiave(s.data), oggi)}`);

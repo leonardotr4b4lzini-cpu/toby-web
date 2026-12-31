@@ -7,11 +7,12 @@
 import * as S from "./scuola.js";
 import { dataLunga, giorniTra } from "./cervello.js";
 import { kv, scadenze, voti, carte, MASSIMO } from "./dati.js";
+import { creaPannelli } from "./pannelli.js";
 
 const $ = (id) => document.getElementById(id);
-const SCHEDE = ["stScadenze", "stVoti", "stCarte"];
+const SCHEDE = ["stScadenze", "stVoti", "stCarte", "stOrario", "stListe"];
 
-export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, attivita, memoria }) {
+export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, attivita, memoria, premia }) {
   let avviso = null; const toast = (t, ms) => { if (avviso) avviso.remove(); avviso = avvisa(t, ms); };   // uno alla volta
   const dati = { scadenze: [], voti: [], carte: [], obiettivi: {} }; let esame = null, giornoVisto = "", coperto = false;
   const materie = () => [...new Set(dati.voti.map((v) => v.materia))], mazzi = () => [...new Set(dati.carte.map((c) => c.mazzo))].sort((a, b) => a.localeCompare(b, "it"));
@@ -19,7 +20,8 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   const vuoto = (t) => el("p", "vuoto", t);
   const prova = (f) => async (...a) => { try { await f(...a); } catch (e) { toast("Non salvato: " + (e && e.message || e), 4200); attivita(String(e && e.message || e), "bad"); } };
 
-  async function ricarica() { [dati.scadenze, dati.voti, dati.carte, dati.obiettivi] = await Promise.all([scadenze.tutte(), voti.tutte(), carte.tutte(), kv.leggi("obiettivi", {})]); disegna(); }
+  async function ricarica() { [dati.scadenze, dati.voti, dati.carte, dati.obiettivi] = await Promise.all([scadenze.tutte(), voti.tutte(), carte.tutte(), kv.leggi("obiettivi", {})]); await pannelli.ricarica(); disegna(); }
+  const pannelli = creaPannelli({ el, bott, toast, chiedi, prova, cestino, premia, scadenze: () => dati.scadenze });
   function disegna() { giornoVisto = S.giornoChiave(new Date()); striscia(); disegnaScadenze(); disegnaVoti(); if (!esame) disegnaCarte(); }
 
   // ---------------------------------------------------------------- striscia in cima alla chat
@@ -32,7 +34,7 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
 
   // ---------------------------------------------------------------- schede
   const T = SCHEDE.map((p) => document.querySelector(`[data-studio=${p}]`));
-  function scheda(p) { if (!SCHEDE.includes(p)) p = SCHEDE[0]; T.forEach((t) => { const on = t.dataset.studio === p; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.dataset.studio).hidden = !on; }); memoria.set("tobyStudio", p); }
+  function scheda(p) { if (!SCHEDE.includes(p)) p = SCHEDE[0]; T.forEach((t) => { const on = t.dataset.studio === p; t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1; $(t.dataset.studio).hidden = !on; if (on && t.offsetWidth) t.scrollIntoView({ block: "nearest", inline: "nearest" }); }); memoria.set("tobyStudio", p); }
   T.forEach((t, i) => { t.onclick = () => scheda(t.dataset.studio); t.onkeydown = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { e.preventDefault(); const n = T[(i + d + T.length) % T.length]; scheda(n.dataset.studio); n.focus(); } }; });
 
   // ---------------------------------------------------------------- scadenze
@@ -48,7 +50,7 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   }
   $("scadForm").addEventListener("submit", prova(async (e) => {
     e.preventDefault(); const testo = $("scadTesto").value.replace(/\s+/g, " ").trim(), data = $("scadData").value; if (!testo) { $("scadTesto").focus(); toast("Scrivi cosa devi fare"); return; } if (!S.daChiave(data)) { $("scadData").focus(); toast("Scegli il giorno"); return; }
-    if (data < S.giornoChiave(new Date())) { toast("Quel giorno è già passato"); return; } await scadenze.aggiungi({ testo: S.maiuscola(testo).slice(0, 120), data }); $("scadTesto").value = ""; $("scadData").value = ""; await ricarica(); toast("Scadenza segnata");
+    if (data < S.giornoChiave(new Date())) { toast("Quel giorno è già passato"); return; } await scadenze.aggiungi({ testo: S.maiuscola(testo).slice(0, 120), data }); $("scadTesto").value = ""; $("scadData").value = ""; premia("scadenza"); await ricarica(); toast("Scadenza segnata");
   }));
 
   // ---------------------------------------------------------------- voti
@@ -67,7 +69,7 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   }
   $("votoForm").addEventListener("submit", prova(async (e) => {
     e.preventDefault(); const t = $("votoMat").value.replace(/\s+/g, " ").trim().slice(0, 40), v = +$("votoVal").value; if (!t) { $("votoMat").focus(); toast("Scrivi la materia"); return; } if (!v) { $("votoVal").focus(); toast("Scegli il voto"); return; }
-    const m = S.materia(t, materie()) || t.toLowerCase(); await voti.aggiungi({ materia: m, voto: v, data: S.giornoChiave(new Date()) }); $("votoVal").value = ""; await ricarica(); toast(`${S.scriviVoto(v)} in ${m}: media ${S.scriviVoto(S.media(dati.voti.filter((x) => x.materia === m).map((x) => x.voto)))}`, 3000);
+    const m = S.materia(t, materie()) || t.toLowerCase(); await voti.aggiungi({ materia: m, voto: v, data: S.giornoChiave(new Date()) }); $("votoVal").value = ""; premia("voto"); await ricarica(); toast(`${S.scriviVoto(v)} in ${m}: media ${S.scriviVoto(S.media(dati.voti.filter((x) => x.materia === m).map((x) => x.voto)))}`, 3000);
   }));
 
   // ---------------------------------------------------------------- interrogazioni
@@ -104,7 +106,7 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   const segna = prova(async (giusta) => {
     if (coperto || !esame) return; coperto = true; const e = esame, c = e.fila.shift(), ripeti = e.sbagliate.includes(c.id), oggi = new Date(), attesa = !c.prossima || c.prossima <= S.giornoChiave(oggi);
     if (!ripeti) { e.fatte++; if (giusta) e.giuste++; else e.sbagliate.push(c.id); }
-    const n = !giusta || attesa ? S.dopoRisposta(c, giusta, oggi) : null, nuova = { ...c, ...n }; if (n) dati.carte = dati.carte.map((y) => (y.id === c.id ? nuova : y)); if (!giusta) e.fila.push(nuova); domanda(); if (n) await carte.cambia(c.id, n);
+    const n = !giusta || attesa ? S.dopoRisposta(c, giusta, oggi) : null, nuova = { ...c, ...n }; if (n) dati.carte = dati.carte.map((y) => (y.id === c.id ? nuova : y)); if (!giusta) e.fila.push(nuova); domanda(); if (!ripeti) premia("ripasso"); if (n) await carte.cambia(c.id, n);
   });
   function fine() {
     const x = $("esame"), e = esame, no = dati.carte.filter((c) => e.sbagliate.includes(c.id)), u = el("ul", "righe"); esame = null; attivita(`Interrogazione finita: ${e.giuste} su ${e.tot}`);
@@ -115,7 +117,7 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   let vecchia = memoria.get("tobyStudio", SCHEDE[0]); scheda(vecchia);
   return {
     ricarica, interroga, scheda,
-    ogniTanto: () => { if (giornoVisto && giornoVisto !== S.giornoChiave(new Date())) disegna(); },      // a mezzanotte i giorni cambiano
-    perGiro: () => ({ scuola: { scadenze: S.prossime(dati.scadenze, new Date()), materie: materie(), mazzi: mazzi() }, prossime: S.perIlModello(dati.scadenze, new Date()), obiettivi: dati.obiettivi }),
+    ogniTanto: () => { if (giornoVisto && giornoVisto !== S.giornoChiave(new Date())) { disegna(); pannelli.disegna(); return true; } return false; },      // a mezzanotte i giorni cambiano
+    perGiro: () => ({ scuola: { scadenze: S.prossime(dati.scadenze, new Date()), materie: materie(), mazzi: mazzi(), ...pannelli.dati() }, prossime: S.perIlModello(dati.scadenze, new Date()), obiettivi: dati.obiettivi }),
   };
 }

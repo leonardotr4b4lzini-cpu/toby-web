@@ -10,11 +10,12 @@ import * as C from "./cervello.js";
 import { kv, file, creaCopia, rimettiCopia } from "./dati.js";
 import { motore, CATALOGO, CONTESTO } from "./motore.js";
 import { giro, peso } from "./giro.js";
-import { riconosci } from "./scuola.js";
+import { riconosci } from "./giornata.js";
 import { creaStudio } from "./studio.js";
+import { creaLivelli } from "./livelli.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "6.4 telefono";
+const VERSIONE = "6.5 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -81,7 +82,7 @@ function updateChrome() {
   }
   $("sbClock").textContent = ora; $("sbModel").textContent = motore.attivo || "nessun modello"; $("sbState").textContent = $("coreState").textContent; $("sbBackend").textContent = "backend: telefono";
 }
-setInterval(() => { if (!document.hidden) { updateChrome(); studio.ogniTanto(); } }, 1000);
+setInterval(() => { if (!document.hidden) { updateChrome(); if (studio.ogniTanto()) livelli.disegna(); } }, 1000);
 
 // ---------------------------------------------------------------- sezioni (telefono) e schede
 const largo = matchMedia("(min-width: 900px)");
@@ -195,7 +196,9 @@ function chiedi(messaggio, si = "Sì, procedi") {
   });
 }
 
-const studio = creaStudio({ el, bott, svgIcon, toast, chiedi, vista, attivita: activity, memoria: store });
+const livelli = creaLivelli({ el, bott, toast, vista, attivita: activity, memoria: store, scena });
+const studio = creaStudio({ el, bott, svgIcon, toast, chiedi, vista, attivita: activity, memoria: store, premia: livelli.premia });
+if (largo.matches) $("cresci").open = false;
 $("studioChiudi").onclick = () => vista("chat");
 
 // ---------------------------------------------------------------- stato e modelli
@@ -258,7 +261,7 @@ async function accendi(id) {
 function disegnaAbilita() {
   const voci = "speechSynthesis" in window && speechSynthesis.getVoices().some((v) => /^it/i.test(v.lang));
   const A = [
-    ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["Scadenze, voti e interrogazioni", "pronta", "Senza modello: «verifica di storia giovedì», «7 in mate», «che voto mi serve per avere 8 in mate?», «interrogami in storia»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
+    ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["Scadenze, voti e interrogazioni", "pronta", "Senza modello: «verifica di storia giovedì», «7 in mate», «che voto mi serve per avere 8 in mate?», «interrogami in storia»."], ["Orario, zaino e liste", "pronta", "Senza modello: «lunedì ho mate, storia e arte», «che ore ho domani?», «cosa metto nello zaino?», «aggiungi latte alla spesa»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
     ["Scrivere e chiacchierare", motore.attivo ? "accesa" : "serve un modello", "Con il modello che gira nel telefono.", !!modelli.length && !modelli.some((m) => m.presente)], ["Programmi", "pronta", "Esegue JavaScript in una gabbia: niente internet, massimo 5 secondi, sempre con la tua conferma."],
     ["Voce", voci ? "pronta" : "senza voce italiana", "Legge le risposte con le voci dell'iPhone. Per dettare usa il microfono della tastiera.", !voci],
     ["Vista, immagini, modelli 3D, volti", "solo sul PC", "Servono modelli troppo grandi per il telefono.", true], ["Blender, ESP32, Telegram, ricerca web, Claude", "solo sul PC", "Servono i programmi del PC o internet: qui Toby è tutto locale.", true],
@@ -296,7 +299,7 @@ async function send(text) {
   const etichetta = () => "Toby · telefono" + (motore.attivo ? " · " + (eAuto() ? "auto: " : "") + motore.attivo : "");
   const ridisegna = () => { prossimo = 0; if (!ultimoPezzo) return; const g = vicinoFondo(); if (!vivo) { vivo = addMessage("bot", ultimoPezzo, etichetta()); $("thinking").classList.remove("show"); } else { const c = vivo.querySelector(".corpo"); c.replaceChildren(); renderRich(c, ultimoPezzo); } giu(g); };
   const amb = {
-    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(),
+    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase,
     attivita: activity, chiedi: (m) => chiedi(m), pezzo: (t) => { ultimoPezzo = t; if (!t) { togli(); $("thinking").classList.add("show"); } else if (!prossimo) prossimo = setTimeout(ridisegna, 90); },
   };
   try {
@@ -319,7 +322,8 @@ async function send(text) {
       const dubbia = !r.verificata || r.fallita; if (dubbia) memoria[memoria.length - 1].dubbia = true;
       memoria.push({ role: "assistant", content: r.testo, ...(dubbia ? { dubbia } : {}) });
     } else if (r.fermato) memoria.pop();
-    await salvaMemoria(); coreWave("acc3"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); if (r.riusciti.some((x) => /deadline|grade|card/.test(x))) await studio.ricarica();
+    await salvaMemoria(); coreWave("acc3"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); if (r.riusciti.some((x) => /deadline|grade|card|timetable|material|item/.test(x))) await studio.ricarica();
+    if (r.testo && !r.fermato && !r.fallita) livelli.premia("uso", ...["scadenza", "voto", "lista"].filter((_, i) => r.riusciti.includes(["save_deadline", "save_grade", "save_list_item"][i])));
     activity(r.fermato ? "Fermato" : "Risposta in " + ultimoTempo); setBusy(false);
     if (document.body.dataset.theme === "amico" && !r.fermato) scena.react(r.riusciti.some((x) => /file/.test(x)) ? "wow" : /\?\s*$/.test(r.testo) ? "curious" : "happy");
     if (voiceOn && r.testo && !r.fermato) speak(r.testo);
@@ -352,13 +356,15 @@ const AIUTO = `Comandi:
 /ricorda <testo>      salva un ricordo
 /dimentica <numero>   toglie un ricordo
 /cartella             i file di Toby
-/studio               scadenze, voti e interrogazioni
+/studio               scadenze, voti, carte, orario e liste
+/livello              a che livello è il Nucleo
 /nome <nome>          come ti chiami
 /motore auto | cpu    scheda grafica o solo processore
 /config  /log  /backup
 
 Senza comandi: «quanto fa 20% di 350», «crea il file spesa.txt con dentro: latte, pane», «ricordati che…»,
-«verifica di storia giovedì», «7 in mate», «interrogami in storia»`;
+«verifica di storia giovedì», «7 in mate», «interrogami in storia»,
+«lunedì ho mate, storia e arte», «cosa metto nello zaino?», «aggiungi latte alla spesa»`;
 async function comando(text) {
   if (busy) { toast("Aspetta che finisca la risposta"); return; }
   const [c, ...resto] = text.trim().split(/\s+/), arg = resto.join(" ").trim(), low = arg.toLowerCase(), sys = (t) => { if (!largo.matches) vista("chat"); return addMessage("sys", t); }; activity("comando " + text, "cmd");
@@ -387,6 +393,7 @@ async function comando(text) {
     case "/note": sys(note.length ? "Ricordi:\n" + note.map((n, i) => `${i + 1}. ${n}`).join("\n") + "\n\nPer toglierne uno: /dimentica <numero>" : "Nessun ricordo. Scrivi «ricordati che…» oppure /ricorda <testo>."); break;
     case "/ricorda": if (arg) await send("Ricordati che " + arg.replace(/\?/g, "")); else sys("Scrivi /ricorda seguito da cosa ricordare."); break;
     case "/dimentica": if (/^\d+$/.test(arg)) await send("dimentica il ricordo " + arg); else sys("Scrivi /dimentica seguito dal numero del ricordo (vedi /note)."); break;
+    case "/livello": sys(livelli.frase().replace(/\*\*/g, "")); break;
     case "/studio": vista("studio"); break;
     case "/cartella": case "/file": openFolders(); break;
     case "/nome": if (arg) { store.set("tobyNome", arg.slice(0, 40)); sys("Piacere, " + arg.slice(0, 40) + "!"); } else sys("Ti chiamo: " + (store.get("tobyNome", "") || "(non lo so ancora)") + "\nPer cambiarlo: /nome <nome>"); break;
@@ -433,7 +440,7 @@ $("fImport").onchange = async (e) => {
 };
 $("fRestore").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; ricordi, scadenze, voti e carte si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await studio.ricarica(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi, ${r.messaggi} messaggi e ${r.scuola} voci di scuola`, 3600); }
+  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; ricordi, scadenze, voti, carte e liste si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await studio.ricarica(); await livelli.ricarica(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi, ${r.messaggi} messaggi e ${r.scuola} voci tra scuola e liste`, 3600); }
   catch (x) { $("fReason").textContent = "Copia non rimessa: " + x.message; }
 };
 
@@ -494,7 +501,7 @@ addEventListener("pagehide", nascosta);
 async function avvio() {
   const t0 = performance.now(); applyTheme(store.get("tobyTheme", "saggio")); showTab(TABS.some((t) => t.dataset.pane === store.get("tobyTab")) ? store.get("tobyTab") : "paneModels"); vista("chat"); scena.startScene(); import("./nucleo3d.js").catch(() => {});
   const via = () => { const s = $("splash"); if (s && !s.classList.contains("done")) { s.classList.add("done"); setTimeout(() => s.remove(), 600); } }; setTimeout(via, 2600);
-  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); await studio.ricarica(); }
+  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); await studio.ricarica(); await livelli.ricarica(); }
   catch (e) { addMessage("err", "Non riesco ad aprire la memoria del telefono: " + (e && e.message || e) + "\nSe sei in navigazione privata, apri Toby in una scheda normale."); }
   mostraStoria(); updateVoiceButton(); updateChrome(); const sw = serviceWorker();
   const caduto = motore.caduta(); motore.dimenticaCaduta(); if (caduto) motore.segnaPesante(caduto);

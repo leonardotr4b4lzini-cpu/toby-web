@@ -320,11 +320,49 @@ function drawCore(t) {
     c.strokeStyle = hexA(palette[waves[i].key] || main, .6 * (1 - k)); c.lineWidth = 2 * (1 - k) + .5;
     c.beginPath(); c.arc(cx, cy, R * (.3 + .85 * e), 0, 6.2832); c.stroke();
   }
+  if (decoro.effetto) decora(c, cx, cy, W / 2, t);
   coreHover();
   if (gl3dOn()) core3D.render(t);
 }
 let coreClock = 0, coreLast = 0;
 
+
+// ---- premi dei livelli (v6.5): una tinta per il Nucleo e un effetto attorno. Li sceglie livelli.js.
+let decoro = { effetto: "", tinta: "" };
+export function setDecoro(effetto, tinta) { decoro = { effetto, tinta }; }
+const TINTE = {   // [scuro, chiaro] = acc, acc2, acc3
+  aurora: [["#45e6a6", "#8f7bff", "#a8ffe0"], ["#0c8a5c", "#5b3fd6", "#0b7f86"]], ghiaccio: [["#8fd8ff", "#dff4ff", "#ffffff"], ["#1b78b8", "#4a6fa5", "#0f5c8c"]],
+  lava: [["#ff5a2a", "#ffc23d", "#ffe08a"], ["#c93408", "#a86400", "#9b2c00"]], oro: [["#ffc940", "#fff0b0", "#ffe27a"], ["#a87400", "#7d5a10", "#8f6200"]],
+};
+function hsl(h, s, l) { const a = s * Math.min(l, 1 - l), f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return "#" + f(0) + f(8) + f(4); }
+function tinta(t) {
+  const luce = document.body.dataset.mode === "chiaro"; if (!decoro.tinta) return palette;
+  if (decoro.tinta === "arcobaleno") { const h = Math.floor(t / 300) * 4 % 360, l = luce ? .38 : .64; return { ...palette, acc: hsl(h, .85, l), acc2: hsl((h + 120) % 360, .8, l), acc3: hsl((h + 60) % 360, .9, luce ? .34 : .78), occhi: hsl((h + 60) % 360, .9, .78) }; }
+  const x = TINTE[decoro.tinta]; if (!x) return palette; const [acc, acc2, acc3] = x[luce ? 1 : 0]; return { ...palette, acc, acc2, acc3, occhi: x[0][2] }; }   // gli occhi dell'Amico stanno su un vetro scuro: sempre la tinta chiara
+
+const conTinta = (t, f) => { const p = palette; palette = tinta(t); try { f(); } finally { palette = p; } };
+const semi = Array.from({ length: 16 }, (_, i) => { const x = Math.sin(i * 127.1) * 43758.5453, y = Math.sin(i * 311.7) * 24634.6345; return { a: x - Math.floor(x), b: y - Math.floor(y) }; });
+// B = meta' del riquadro: tutto resta dentro 0,97 B.
+function decora(c, cx, cy, B, t) {
+  const luce = document.body.dataset.mode === "chiaro" ? 1.15 : 1, punto = (x, y, r, col, a) => { c.fillStyle = hexA(col, a * .22); c.beginPath(); c.arc(x, y, r * 3, 0, 6.2832); c.fill(); c.fillStyle = hexA(col, Math.min(1, a * luce)); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); };
+  c.save(); c.lineCap = "round";
+  if (decoro.effetto === "cometa") {
+    const q = (a) => { const x = Math.cos(a) * B * .92, y = Math.sin(a) * B * .5, k = -.5; return [cx + x * Math.cos(k) - y * Math.sin(k), cy + x * Math.sin(k) + y * Math.cos(k)]; }, a = t / 1500;
+    for (let i = 26; i > 0; i--) { const p = q(a - i * .045), r = q(a - (i - 1) * .045), k = 1 - i / 26; c.strokeStyle = hexA(palette.acc3, k * k * .9); c.lineWidth = Math.max(.5, B * .028 * k); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(r[0], r[1]); c.stroke(); }
+    const p = q(a); punto(p[0], p[1], B * .022, palette.acc3, 1);
+  } else if (decoro.effetto === "lucciole") {
+    semi.forEach((s, i) => { const a = s.a * 6.2832 + t / (6000 + s.b * 7000) * (i % 2 ? 1 : -1), r = B * (.5 + .36 * s.b + .06 * Math.sin(t / 1300 + i * 2)), l = Math.max(0, Math.sin(t / (700 + 500 * s.a) + i * 1.7)); punto(cx + Math.cos(a) * r, cy + Math.sin(a) * r + Math.sin(t / 900 + i) * B * .03, B * (.009 + .009 * l), i % 3 ? palette.acc3 : palette.acc2, .25 + .75 * l); });
+  } else if (decoro.effetto === "saturno") {
+    [[.94, .27, .02, 1], [.86, .235, .012, -1], [.78, .2, .007, 1]].forEach(([rx, ry, w, v], i) => { c.strokeStyle = hexA([palette.acc, palette.acc3, palette.acc2][i], .75); c.lineWidth = Math.max(.7, B * w); c.setLineDash(i === 1 ? [] : [B * .3, B * .035, B * .09, B * .035]); c.lineDashOffset = v * t / 1000 * B * .06; c.beginPath(); c.ellipse(cx, cy, B * rx, B * ry, -.32, 0, 6.2832); c.stroke(); });
+  } else if (decoro.effetto === "costellazione") {
+    const g = t / 40000, p = semi.slice(0, 11).map((s, i) => { const a = (i + s.a * .7) / 11 * 6.2832 + g, r = B * (.72 + .22 * s.b); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }); c.strokeStyle = hexA(palette.acc2, .42 * luce); c.lineWidth = Math.max(.6, B * .006); c.beginPath(); p.forEach((x, i) => { if (i % 4 === 3) return; const y = p[(i + 1) % 11]; c.moveTo(x[0], x[1]); c.lineTo(y[0], y[1]); }); c.stroke();
+    p.forEach((x, i) => punto(x[0], x[1], B * (.011 + .01 * semi[i].a), palette.acc3, .55 + .45 * Math.sin(t / 600 + i * 2.1)));
+  } else if (decoro.effetto === "supernova") {
+    const b = .5 + .5 * Math.sin(t / 900); for (let i = 0; i < 48; i++) { const a = i / 48 * 6.2832 + t / 22000, n = .5 + .5 * Math.sin(i * 2.4 + t / 520) * Math.sin(i * 5.1 - t / 830), r0 = B * .77, r1 = B * (.8 + .16 * n * (.55 + .45 * b)); c.strokeStyle = hexA(i % 3 ? palette.acc : palette.acc3, (.35 + .6 * n) * Math.min(1, luce)); c.lineWidth = Math.max(.7, B * (i % 3 ? .008 : .014)); c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.stroke(); }
+    c.strokeStyle = hexA(palette.acc3, .25 + .3 * b); c.lineWidth = B * .012; c.beginPath(); c.arc(cx, cy, B * .765, 0, 6.2832); c.stroke();
+  }
+  c.restore();
+}
 
 // ponte verso il nucleo 3D (js/nucleo3d.js): gli passa lo stato, lui disegna il cuore WebGL
 export const core3D = window.tobyCore3D = {
@@ -485,6 +523,7 @@ function drawFace(t) {
   for (const k in F) F[k] += (ob[k] - F[k]) * (k === "bocca" ? .4 : .16);
   const S = Math.min(W * .78, H * 1.12, 430), hw = S, hh = S * .7, cx = W / 2, respiro = Math.sin(t / (dorme ? 1700 : 1100)) * S * .008;
   const cy = H / 2 + S * .04 + respiro - F.su * S * .07 + (dorme ? S * .03 : 0), gx = sguardo.x, gy = sguardo.y;
+  if (decoro.effetto) decora(c, cx, H / 2, Math.min(W, H * 1.25, 460) / 2, t);   // dietro la testa
   c.save(); c.translate(cx, cy); c.rotate((r === "curious" ? Math.sin(Math.min(1, eta * 4) * 1.57) * (1 - Math.max(0, eta - .8) * 5) * .11 : 0) + gx * .025 + (mood === "error" ? Math.sin(t / 45) * .008 : 0));
   // ombra, antenna, orecchie
   c.fillStyle = light ? "rgba(30,50,80,.13)" : "rgba(255,255,255,.05)"; c.beginPath(); c.ellipse(0, hh * .66, hw * .36, hh * .045, 0, 0, 6.2832); c.fill();
@@ -500,7 +539,7 @@ function drawFace(t) {
   c.fillStyle = gv; c.beginPath(); rr(c, -hw * .43, -hh * .39, hw * .86, hh * .78, S * .14); c.fill();
   c.fillStyle = "rgba(255,255,255,.05)"; c.beginPath(); rr(c, -hw * .37, -hh * .35, hw * .5, hh * .13, S * .05); c.fill();
   // occhi
-  const col = mood === "error" ? palette.warn : palette.acc3, ew = S * .095, eh = S * .15, ap = Math.max(.06, F.occhi * (dorme ? 1 : bk));
+  const col = mood === "error" ? palette.warn : palette.occhi || palette.acc3, ew = S * .095, eh = S * .15, ap = Math.max(.06, F.occhi * (dorme ? 1 : bk));
   c.translate(gx * S * .035, gy * S * .025); c.fillStyle = c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = S * .05;
   [-1, 1].forEach((l) => {
     const x = l * S * .15, y = -hh * .07;
@@ -536,7 +575,7 @@ export function frame(t) {
     coreSpin.kick *= .93;
     const theme = document.body.dataset.theme;
     drawBackdrop(t, theme);
-    if (theme === "amico") drawFace(t); else if (core.clientWidth) drawCore(t);
+    conTinta(t, () => { if (theme === "amico") drawFace(t); else if (core.clientWidth) drawCore(t); });
   } catch (e) { if (!intoppi.n++) console.error("scena:", e); }
 }
 export function startScene() { sizeStars(); sizeCore(); sizeFace(); lastActive = performance.now(); requestAnimationFrame(frame); if (reduced) setInterval(() => frame(performance.now()), 1000); }

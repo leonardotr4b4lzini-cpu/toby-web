@@ -76,6 +76,7 @@
         <div class="core-label"><div class="name">TOBY</div><div class="state" id="coreState">in attesa</div></div>
       </div>
     </div>
+    <details class="cresci" id="cresci" open><summary id="cresciTitolo"></summary><div id="cresciCorpo"></div></details>
     <div class="stats">
       <div class="stat"><span>Modello</span><span id="stModel">–</span></div>
       <div class="stat"><span>Modalità</span><span id="stMode">telefono</span></div>
@@ -120,11 +121,13 @@
     </form>
   </section>
 
-  <section class="panel studio" aria-label="Studio: scadenze, voti e interrogazioni">
+  <section class="panel studio" aria-label="Studio: scadenze, voti, interrogazioni, orario e liste">
     <div class="tabs" role="tablist" aria-label="Studio">
       <button type="button" role="tab" data-studio="stScadenze" aria-controls="stScadenze">Scadenze</button>
       <button type="button" role="tab" data-studio="stVoti" aria-controls="stVoti">Voti</button>
       <button type="button" role="tab" data-studio="stCarte" aria-controls="stCarte">Interrogami</button>
+      <button type="button" role="tab" data-studio="stOrario" aria-controls="stOrario">Orario</button>
+      <button type="button" role="tab" data-studio="stListe" aria-controls="stListe">Liste</button>
       <button type="button" class="chiudi" id="studioChiudi" aria-label="Torna alla chat">✕</button>
     </div>
     <div class="pane" id="stScadenze" role="tabpanel">
@@ -142,6 +145,17 @@
         <details class="blocco"><summary>Aggiungine tante insieme</summary><p class="hint">Una per riga: domanda = risposta. Vanno nella materia scritta qui sopra.</p><textarea id="carteTesto" rows="5" placeholder="dog = cane&#10;cat = gatto" aria-label="Carte, una per riga"></textarea><button type="button" id="carteTante">Salva tutte</button></details>
       </div>
       <div class="esame" id="esame" hidden></div>
+    </div>
+    <div class="pane" id="stOrario" role="tabpanel" hidden>
+      <div id="zainoBox"></div>
+      <h4 class="titoletto">Il tuo orario</h4>
+      <p class="hint">Le materie di ogni giorno, in ordine e separate da virgole. Si salva da solo.</p>
+      <div id="settimana"></div>
+      <details class="blocco" id="materialeBox" hidden><summary>Cosa serve per ogni materia</summary><div id="materiale"></div></details>
+    </div>
+    <div class="pane" id="stListe" role="tabpanel" hidden>
+      <div id="listeBox"></div>
+      <form class="aggiungi carta" id="listaForm"><h4>Nuova lista</h4><input id="listaNome" type="text" maxlength="30" placeholder="Nome, es. vacanze" aria-label="Nome della lista" autocomplete="off"><input id="listaPrima" type="text" maxlength="200" placeholder="Cosa ci metti, es. crema solare" aria-label="Prime voci" autocomplete="off"><button class="primary" type="submit">Crea la lista</button></form>
     </div>
   </section>
 
@@ -221,7 +235,7 @@
     <label class="campo">Come ti chiami?<input id="nomeUtente" maxlength="40" autocomplete="given-name" placeholder="Il tuo nome"></label>
     <p>Scegli il cervello da scaricare. Serve internet <strong>solo questa volta</strong>, meglio con il Wi-Fi.</p>
     <div class="models" id="inizioModelli"></div>
-    <p class="hint">Conti, date, file, ricordi, scadenze e voti funzionano già senza modello.</p>
+    <p class="hint">Conti, date, file, ricordi, scadenze, voti, orario e liste funzionano già senza modello.</p>
   </div>
 </dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
