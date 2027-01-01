@@ -15,13 +15,14 @@ import { creaStudio } from "./studio.js";
 import { creaLivelli } from "./livelli.js";
 import { creaTimer } from "./timer.js";
 import { creaPartite } from "./partite.js";
+import { creaGuardaroba } from "./guardaroba.js";
 import { creaTemi } from "./temiui.js";
 import { creaFoto } from "./foto.js";
 import { BASI } from "./temi.js";
 import { carteDelModello, fondate } from "./testofoto.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "6.8 telefono";
+const VERSIONE = "6.9 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -204,10 +205,11 @@ function chiedi(messaggio, si = "Sì, procedi") {
   });
 }
 
-const livelli = creaLivelli({ el, bott, toast, vista, attivita: activity, memoria: store, scena });
-const studio = creaStudio({ el, bott, svgIcon, toast, chiedi, vista, attivita: activity, memoria: store, premia: livelli.premia });
+const livelli = creaLivelli({ el, bott, toast, vista, attivita: activity, memoria: store, scena, guardaroba: () => guardaroba });
+const guardaroba = creaGuardaroba({ el, bott, memoria: store, scena, livello: livelli.livello, temaAmico: () => applyTheme("amico") });
+const studio = creaStudio({ el, bott, svgIcon, toast, chiedi, vista, attivita: activity, memoria: store, premia: livelli.premia, sfida: () => partite.apri("lampo") });
 const foco = creaTimer({ el, bott, toast, vista, attivita: activity, memoria: store, premia: livelli.premia, scena, materie: () => { const x = studio.perGiro().scuola; return [...new Set([...x.materie, ...x.mazzi, ...Object.values(x.orario).flat()])].sort((a, b) => a.localeCompare(b, "it")); } });
-const partite = creaPartite({ el, bott, attivita: activity, premia: livelli.premia, scena });
+const partite = creaPartite({ el, bott, attivita: activity, premia: livelli.premia, scena, carte: studio.carte, ripassa: (v) => studio.interroga(null, v), vaiCarte: () => { studio.scheda("stCarte"); vista("studio"); } });
 const temi = creaTemi({ el, bott, toast, chiedi, attivita: activity, memoria: store, scena, rivesti: (base) => applyTheme(base, true) });
 function temaDaFrase(d) {
   if (d.id) return temi.usa(d.id) ? `Ecco il tema **${d.nome}**.` : "Non trovo più quel tema."; if (d.base) { applyTheme(d.base); return `Ecco il tema **${BASI[d.base]}**.`; }
@@ -297,8 +299,8 @@ async function accendi(id) {
 function disegnaAbilita() {
   const voci = "speechSynthesis" in window && speechSynthesis.getVoices().some((v) => /^it/i.test(v.lang));
   const A = [
-    ["Concentrazione e giochi", "pronta", "Senza modello: «studio storia per 25 minuti», «quanto ho studiato questa settimana?», «giochiamo», «impiccato»."],
-    ["Ricerca sul web", "serve internet", "Solo quando lo chiedi: «cerca sul web Garibaldi». Legge Wikipedia e prepara il link per Google. Parte solo la frase da cercare."], ["Testo dalle foto", "pronta", "Legge una pagina stampata dentro il telefono e ne fa un file o le carte per ripassare."], ["Temi tuoi", "pronta", "«crea un tema»: colori, sfondo e velocità scelti da te."],
+    ["Concentrazione e giochi", "pronta", "Senza modello: «studio storia per 25 minuti», «quanto ho studiato questa settimana?», «giochiamo», «impiccato», «sfida lampo in storia»."],
+    ["Ricerca sul web", "serve internet", "Solo quando lo chiedi: «cerca sul web Garibaldi». Legge Wikipedia e prepara il link per Google. Parte solo la frase da cercare."], ["Testo dalle foto", "pronta", "Legge una pagina stampata dentro il telefono e ne fa un file o le carte per ripassare."], ["Temi tuoi", "pronta", "«crea un tema»: colori, sfondo e velocità scelti da te."], ["Guardaroba", "pronta", "«mettiti il berretto», «apri il guardaroba»: cappelli, occhiali e altro per l'Amico, da sbloccare con i livelli."],
     ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["Scadenze, voti e interrogazioni", "pronta", "Senza modello: «verifica di storia giovedì», «7 in mate», «che voto mi serve per avere 8 in mate?», «interrogami in storia»."], ["Orario, zaino e liste", "pronta", "Senza modello: «lunedì ho mate, storia e arte», «che ore ho domani?», «cosa metto nello zaino?», «aggiungi latte alla spesa»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
     ["Scrivere e chiacchierare", motore.attivo ? "accesa" : "serve un modello", "Con il modello che gira nel telefono.", !!modelli.length && !modelli.some((m) => m.presente)], ["Programmi", "pronta", "Esegue JavaScript in una gabbia: niente internet, massimo 5 secondi, sempre con la tua conferma."],
     ["Voce", voci ? "pronta" : "senza voce italiana", "Legge le risposte con le voci dell'iPhone. Per dettare usa il microfono della tastiera.", !voci],
@@ -339,7 +341,7 @@ async function send(text) {
   const etichetta = () => "Toby · telefono" + (motore.attivo ? " · " + (eAuto() ? "auto: " : "") + motore.attivo : "");
   const ridisegna = () => { prossimo = 0; if (!ultimoPezzo) return; const g = vicinoFondo(); if (!vivo) { vivo = addMessage("bot", ultimoPezzo, etichetta()); $("thinking").classList.remove("show"); } else { const c = vivo.querySelector(".corpo"); c.replaceChildren(); renderRich(c, ultimoPezzo); } giu(g); };
   const amb = {
-    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase, tema: temaDaFrase, foco: foco.rispondi, record: partite.frase, velocita: motore.lettura,
+    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase, tema: temaDaFrase, abiti: guardaroba.frase, foco: foco.rispondi, record: partite.frase, velocita: motore.lettura,
     attivita: activity, chiedi: (m) => chiedi(m), pezzo: (t) => { ultimoPezzo = t; if (!t) { togli(); $("thinking").classList.add("show"); } else if (!prossimo) prossimo = setTimeout(ridisegna, 90); },
   };
   amb.scuola.timer = foco.acceso(); amb.scuola.temi = temi.perGiro();
@@ -370,8 +372,8 @@ async function send(text) {
     if (voiceOn && r.testo && !r.fermato) speak(r.testo);
     if (r.apri && "interroga" in r.apri) setTimeout(() => { if (!busy) studio.interroga(r.apri.interroga); }, reduced ? 0 : 700);
     if (r.apri && r.apri.foco) apriDopo = setTimeout(() => { if (!busy && !$("input").value) foco.apri(); }, reduced ? 0 : 1100);
-    if (r.apri && (r.apri.temi || r.apri.foto)) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) { if (r.apri.foto) foto.apri(); else temi.apri(true); } }, reduced ? 0 : 600);
-    if (r.apri && "gioco" in r.apri) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) partite.apri(r.apri.gioco); }, reduced ? 0 : 600);
+    if (r.apri && (r.apri.temi || r.apri.foto || r.apri.abiti)) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) { if (r.apri.foto) foto.apri(); else if (r.apri.abiti) guardaroba.apri(); else temi.apri(true); } }, reduced ? 0 : 600);
+    if (r.apri && "gioco" in r.apri) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) partite.apri(r.apri.gioco, r.apri.mazzo || undefined); }, reduced ? 0 : 600);
   } catch (e) {
     togli();
     if (e.serveModello) { const m = addMessage("err", "Per questa domanda mi serve un modello, e nel telefono non ce n'è ancora uno."); m.appendChild(bott("Scegli il modello", () => { showTab("paneModels"); vista("schede"); })); }
@@ -403,10 +405,12 @@ const AIUTO = `Comandi:
 /studio               scadenze, voti, carte, orario e liste
 /livello              a che livello è il Nucleo
 /timer                concentrazione, con i minuti per materia
-/giochi               impiccato, numero, calcolo veloce
+/giochi               impiccato, numero, calcolo veloce, sfida lampo
+/sfida                quiz di un minuto con le tue carte
 /web <cosa>           cerca su Wikipedia
 /foto                 legge il testo da una foto
 /temi                 i tuoi colori e il tuo sfondo
+/guardaroba           cappelli e occhiali per l'Amico
 /nome <nome>          come ti chiami
 /motore auto | cpu    scheda grafica o solo processore
 /config  /log  /backup
@@ -415,7 +419,8 @@ Senza comandi: «quanto fa 20% di 350», «crea il file spesa.txt con dentro: la
 «verifica di storia giovedì», «7 in mate», «interrogami in storia»,
 «lunedì ho mate, storia e arte», «cosa metto nello zaino?», «aggiungi latte alla spesa»,
 «studio storia per 25 minuti», «quanto ho studiato oggi?», «giochiamo»,
-«cerca sul web Giuseppe Garibaldi», «leggi una foto», «crea un tema»`;
+«cerca sul web Giuseppe Garibaldi», «leggi una foto», «crea un tema»,
+«sfida lampo in storia», «mettiti il berretto»`;
 async function comando(text) {
   if (busy) { toast("Aspetta che finisca la risposta"); return; }
   const [c, ...resto] = text.trim().split(/\s+/), arg = resto.join(" ").trim(), low = arg.toLowerCase(), sys = (t) => { if (!largo.matches) vista("chat"); return addMessage("sys", t); }; activity("comando " + text, "cmd");
@@ -447,6 +452,8 @@ async function comando(text) {
     case "/giochi": partite.apri(low); break;
     case "/timer": foco.apri(); break;
     case "/temi": temi.apri(); break;
+    case "/guardaroba": guardaroba.apri(); break;
+    case "/sfida": partite.apri("lampo"); break;
     case "/foto": foto.apri(); break;
     case "/web": if (arg) await send("cerca sul web " + arg); else { vista("chat"); $("input").value = "cerca sul web "; autoGrow(); $("input").focus(); } break;
     case "/livello": sys(livelli.frase().replace(/\*\*/g, "")); break;

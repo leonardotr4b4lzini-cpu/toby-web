@@ -5,6 +5,7 @@
 //  La pagina e' in partite.js. Le parole non hanno accenti ne' j, k, w, x, y.
 // =============================================================================
 import { nomeFile } from "./cervello.js";
+import { richiestaSfida } from "./lampo.js";
 import { CHIAMA, re } from "./scuola.js";
 
 const caso = (n) => Math.floor(Math.random() * n), tra = (a, b, r = Math.random) => a + Math.floor(r() * (b - a + 1));
@@ -48,24 +49,25 @@ export function conto(giuste, r = Math.random) {
 // Mentre scrivi: "giusto", "sbagliato" (hai scritto abbastanza cifre ma non torna) o "" (continua).
 export const controlla = (c, scritto) => (+scritto === c.vale && scritto !== "" ? "giusto" : scritto.length >= String(c.vale).length ? "sbagliato" : "");
 
-// ---------------------------------------------------------------- record: { parole: piu' di fila, fila: quelle di adesso, numero: meno tentativi, calcolo: piu' giuste }
+// ---------------------------------------------------------------- record: { parole: piu' di fila, fila: quelle di adesso, numero: meno tentativi, calcolo: piu' giuste, lampo: { storia: piu' giuste, "": con tutte le carte } }
 const intero = (x, m) => (Number.isInteger(x) && x > 0 && x <= m ? x : 0);
-export const sani = (r) => { r = r && typeof r === "object" ? r : {}; const fila = intero(r.fila, 9999); return { parole: Math.max(fila, intero(r.parole, 9999)), fila, numero: intero(r.numero, 100), calcolo: intero(r.calcolo, 999) }; };
-export function segna(record, gioco, valore) {   // valore: impiccato = vinta (true/false), numero = tentativi, calcolo = giuste
+const saniLampo = (x) => Object.fromEntries(Object.entries(x && typeof x === "object" && !Array.isArray(x) ? x : {}).filter(([m, v]) => m.length <= 40 && m !== "__proto__" && intero(v, 999)).slice(0, 80)), conLampo = (r, l) => (Object.keys(l).length ? { ...r, lampo: l } : r);
+export const sani = (r) => { r = r && typeof r === "object" ? r : {}; const fila = intero(r.fila, 9999); return conLampo({ parole: Math.max(fila, intero(r.parole, 9999)), fila, numero: intero(r.numero, 100), calcolo: intero(r.calcolo, 999) }, saniLampo(r.lampo)); };
+export function segna(record, gioco, valore, mazzo = "") {   // valore: impiccato = vinta (true/false), numero = tentativi, calcolo = giuste
   const r = sani(record); let nuovo = false;
-  if (gioco === "impiccato") { r.fila = valore ? r.fila + 1 : 0; nuovo = r.fila > r.parole; if (nuovo) r.parole = r.fila; } else if (gioco === "numero") { nuovo = !r.numero || valore < r.numero; if (nuovo) r.numero = valore; } else if (valore > r.calcolo) { nuovo = true; r.calcolo = valore; }
+  if (gioco === "impiccato") { r.fila = valore ? r.fila + 1 : 0; nuovo = r.fila > r.parole; if (nuovo) r.parole = r.fila; } else if (gioco === "numero") { nuovo = !r.numero || valore < r.numero; if (nuovo) r.numero = valore; } else if (gioco === "lampo") { nuovo = valore > ((r.lampo || {})[mazzo] || 0); if (nuovo) r.lampo = { ...r.lampo, [mazzo]: valore }; } else if (valore > r.calcolo) { nuovo = true; r.calcolo = valore; }
   return { record: r, nuovo };
 }
-export const unisciRecord = (a, b) => { a = sani(a); b = sani(b); return { parole: Math.max(a.parole, b.parole), fila: a.fila || b.fila, numero: Math.min(a.numero || 100, b.numero || 100) === 100 && !(a.numero || b.numero) ? 0 : Math.min(a.numero || 100, b.numero || 100), calcolo: Math.max(a.calcolo, b.calcolo) }; };
-export const NOMI = { impiccato: "Impiccato", numero: "Indovina il numero", calcolo: "Calcolo veloce" };
-export const scriviRecord = (r, g) => { r = sani(r); return g === "impiccato" ? (r.parole ? `${r.parole} ${r.parole === 1 ? "parola" : "parole di fila"}` : "") : g === "numero" ? (r.numero ? `${r.numero} ${r.numero === 1 ? "tentativo" : "tentativi"}` : "") : r.calcolo ? `${r.calcolo} ${r.calcolo === 1 ? "giusta" : "giuste"} in un minuto` : ""; };
+export const unisciRecord = (a, b) => { a = sani(a); b = sani(b); const l = { ...a.lampo }; Object.entries(b.lampo || {}).forEach(([m, v]) => (l[m] = Math.max(v, l[m] || 0))); return conLampo({ parole: Math.max(a.parole, b.parole), fila: a.fila || b.fila, numero: Math.min(a.numero || 100, b.numero || 100) === 100 && !(a.numero || b.numero) ? 0 : Math.min(a.numero || 100, b.numero || 100), calcolo: Math.max(a.calcolo, b.calcolo) }, l); };
+export const NOMI = { impiccato: "Impiccato", numero: "Indovina il numero", calcolo: "Calcolo veloce", lampo: "Sfida lampo" };
+export const scriviRecord = (r, g, mazzo) => { r = sani(r); if (g === "lampo") { const l = Object.entries(r.lampo || {}).filter(([m]) => mazzo === undefined || m === mazzo).sort((a, b) => b[1] - a[1])[0]; return l ? `${l[1]} ${l[1] === 1 ? "giusta" : "giuste"}${mazzo === undefined ? (l[0] ? " in " + l[0] : " con tutte le carte") : ""}` : ""; } return g === "impiccato" ? (r.parole ? `${r.parole} ${r.parole === 1 ? "parola" : "parole di fila"}` : "") : g === "numero" ? (r.numero ? `${r.numero} ${r.numero === 1 ? "tentativo" : "tentativi"}` : "") : r.calcolo ? `${r.calcolo} ${r.calcolo === 1 ? "giusta" : "giuste"} in un minuto` : ""; };
 
 // ---------------------------------------------------------------- capire le frasi
 const FIN = "[ ?!.]*$", IMP = "(?:(?:al)?l')?impiccato", NUM = "indovina(?:re)?\\s+(?:il|un)\\s+numero", CAL = "(?:(?:il\\s+|al\\s+|la\\s+|alla\\s+)?(?:calcolo\\s+veloce|sfida\\s+di\\s+calcol[oi]|sfida\\s+di\\s+matematica|gara\\s+di\\s+calcol[oi]))";
 const APRI = "(?:(?:dai\\s+)?(?:giochiamo|facciamo|gioca(?:re)?|voglio\\s+giocare|vorrei\\s+giocare|apri|fammi\\s+giocare)\\s+(?:una\\s+partita\\s+)?(?:a\\s+|al\\s+gioco\\s+(?:del|dell')?\\s*|con\\s+)?)?";
-export function richiestaGioco(testo) {
+export function richiestaGioco(testo, contesto) {
   const t = String(testo).trim().replace(/[’]/g, "'"); if (!t || t.length > 90 || t.startsWith("/") || nomeFile(t)) return null; const si = (x) => re(CHIAMA + APRI + x + "(?:\\s+con\\s+(?:me|te))?" + FIN).test(t);
-  if (si(IMP)) return { tipo: "gioco", gioco: "impiccato" }; if (si(NUM)) return { tipo: "gioco", gioco: "numero" }; if (si(CAL)) return { tipo: "gioco", gioco: "calcolo" };
+  if (si(IMP)) return { tipo: "gioco", gioco: "impiccato" }; if (si(NUM)) return { tipo: "gioco", gioco: "numero" }; if (si(CAL)) return { tipo: "gioco", gioco: "calcolo" }; const sfida = richiestaSfida(t, (contesto || {}).mazzi); if (sfida) return sfida;
   if (re(CHIAMA + "(?:dai\\s+)?(?:giochiamo|giochi|(?:facciamo|fammi\\s+fare|apri)\\s+(?:un|i)\\s+gioc(?:o|hi)|(?:voglio|vorrei|fammi)\\s+giocare|gioca\\s+con\\s+me|(?:che|quali)\\s+giochi\\s+(?:hai|ci\\s+sono|conosci|sai\\s+fare)|a\\s+(?:che\\s+)?cosa\\s+(?:possiamo\\s+giocare|giochiamo))(?:\\s+(?:insieme|un\\s+po'|con\\s+(?:me|te)))?" + FIN).test(t)) return { tipo: "gioco", gioco: "" };
   if (re(CHIAMA + "(?:(?:dimmi|mostrami)\\s+)?(?:(?:i\\s+)?miei\\s+|i\\s+)?record(?:\\s+(?:dei|nei)\\s+giochi)?" + FIN).test(t)) return { tipo: "record" };
   return null;

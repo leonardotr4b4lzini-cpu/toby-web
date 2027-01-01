@@ -48,13 +48,17 @@ async function diretto(d, amb) {
       if (!v.length) return `Su Wikipedia non trovo niente per «${d.cerca}».\n${altro}`;
       const voce = (x) => `[${x.titolo.replace(/[[\]*]/g, "")}](${x.url})`; return `**${v[0].titolo}**\n${v[0].testo}\n\nFonte: Wikipedia, ${voce(v[0])}.` + (v.length > 1 ? `\nAltre voci: ${v.slice(1).map(voce).join(", ")}.` : "") + "\n" + altro;
     }
+    case "abiti_apri": amb.apri = { abiti: true }; return "Apro il guardaroba: vestimi tu!";
+    case "abito": case "abiti_togli": return amb.abiti(d);
     case "tema": return amb.tema(d);
     case "tema_crea": amb.apri = { temi: true }; return "Volentieri! Scegli colori e sfondo: la pagina cambia mentre provi.";
     case "foto": amb.apri = { foto: true }; return "Va bene: fammi vedere la pagina.";
     case "sveglia": return "Dal telefono non posso impostare sveglie o promemoria con avviso: usa l'app Orologio. Un timer sì, ma devi tenermi aperto: «timer di 25 minuti». Le scadenze invece le tengo io: scrivi «verifica di storia giovedì» e le vedi ogni volta che mi apri.";
     // --- timer e giochi
     case "foco_via": case "foco_basta": case "foco_ferma": case "foco_riprendi": case "foco_manca": case "foco_quanto": case "foco_apri": { const f = await amb.foco(d); if (d.tipo === "foco_apri" || (d.tipo === "foco_via" && /^(?:Via|Buona)/.test(f))) amb.apri = { foco: true }; return f; }
-    case "gioco": amb.apri = { gioco: d.gioco }; return d.gioco ? "Apro il gioco. In bocca al lupo!" : "Volentieri! Scegli tu: impiccato, indovina il numero o calcolo veloce.";
+    case "gioco": if (d.gioco === "lampo") {
+      const M = amb.scuola.mazzi || []; if (!M.length) return "Per la sfida lampo mi servono le tue carte. Scrivile nella sezione Studio, oppure fotografa una pagina e premi «Fai le carte»."; if (d.mazzo && !M.includes(d.mazzo)) return `Non ho carte di «${d.mazzo}». Ho: ${M.join(", ")}.`; }
+      amb.apri = { gioco: d.gioco, mazzo: d.mazzo }; return d.gioco ? "Apro il gioco. In bocca al lupo!" : "Volentieri! Scegli tu: impiccato, indovina il numero, calcolo veloce o sfida lampo con le tue carte.";
     case "record": return amb.record();
     // --- orario e zaino
     case "orario": { const r = await usa("save_timetable", { day: d.giorno, lessons: d.ore }, amb), g = C.GIORNI[d.giorno]; return !r.ok ? no(r) : d.ore.length ? `Orario di **${g}** salvato: ${G.scriviOre(d.ore)}.\nQuando vuoi chiedimi «cosa metto nello zaino?».` : `Va bene: ${g} niente lezioni.`; }

@@ -187,6 +187,7 @@
           <button type="button" data-cmd="/web">Cerca web</button>
           <button type="button" data-cmd="/foto">Leggi foto</button>
           <button type="button" data-cmd="/temi">Temi</button>
+          <button type="button" data-cmd="/guardaroba">Vestiti</button>
           <button type="button" data-text="Mostrami i file">File</button>
           <button type="button" data-cmd="/memoria clear">Nuova chat</button>
           <button type="button" data-cmd="/memoria">Memoria</button>
@@ -220,6 +221,11 @@
 <dialog id="gioco" aria-labelledby="giocoTitolo">
   <h3 id="giocoTitolo">Giochi</h3><button class="xclose" id="giocoClose" type="button" aria-label="Chiudi">✕</button>
   <div id="giocoCorpo" tabindex="-1"></div>
+</dialog>
+<dialog id="abitiDlg" aria-labelledby="abitiTitolo">
+  <h3 id="abitiTitolo">Guardaroba</h3><button class="xclose" id="abitiClose" type="button" aria-label="Chiudi">✕</button>
+  <canvas id="abitiFaccia" role="img" aria-label="La faccia di Toby con i vestiti scelti"></canvas>
+  <div id="abitiCorpo"></div>
 </dialog>
 <dialog id="temaDlg" aria-labelledby="temaTitolo">
   <h3 id="temaTitolo">I tuoi temi</h3><button class="xclose" id="temaClose" type="button" aria-label="Chiudi">✕</button>
