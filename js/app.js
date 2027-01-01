@@ -15,9 +15,13 @@ import { creaStudio } from "./studio.js";
 import { creaLivelli } from "./livelli.js";
 import { creaTimer } from "./timer.js";
 import { creaPartite } from "./partite.js";
+import { creaTemi } from "./temiui.js";
+import { creaFoto } from "./foto.js";
+import { BASI } from "./temi.js";
+import { carteDelModello, fondate } from "./testofoto.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "6.7 telefono";
+const VERSIONE = "6.8 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -48,15 +52,17 @@ function applyLook() {
   b.dataset.mode = mode; b.dataset.accent = accent; b.style.removeProperty("--acc"); b.style.removeProperty("--on-acc");
   if (accent === "custom") b.style.setProperty("--acc", custom); else if (accent !== "tema") b.style.setProperty("--acc", ACCENTS[accent][mode === "chiaro" ? 1 : 0]);
   if (accent !== "tema") b.style.setProperty("--on-acc", luminance(getComputedStyle(b).getPropertyValue("--acc")) > .4 ? "#10131a" : "#ffffff");
-  $("accent").value = accent; $("accentCustom").hidden = accent !== "custom"; $("accentCustom").value = custom;
+  const mio = temi.vesti(b, mode); if (mio) b.dataset.accent = "custom"; $("coloreChip").hidden = mio;
+  $("accent").value = accent; $("accentCustom").hidden = mio || accent !== "custom"; $("accentCustom").value = custom;
   const btn = $("btnMode"); btn.querySelector("use").setAttribute("href", mode === "chiaro" ? "#i-sun" : "#i-moon"); btn.querySelector("span").textContent = mode === "chiaro" ? "Chiaro" : "Scuro";
   btn.setAttribute("aria-label", mode === "chiaro" ? "Modo chiaro attivo: passa allo scuro" : "Modo scuro attivo: passa al chiaro");
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(b).getPropertyValue("--bg0").trim();
   scena.reloadPalette(); updateChrome();
 }
-function applyTheme(name) {
+function applyTheme(name, mio) {   // mio = e' la base di un tema tuo
+  if (!mio) temi.lascia();
   if (!["saggio", "hud", "amico"].includes(name)) name = "saggio";
-  document.body.dataset.theme = name; $("theme").value = name; store.set("tobyTheme", name); applyLook(); dock();
+  document.body.dataset.theme = name; store.set("tobyTheme", name); applyLook(); temi.menu(); dock();
   if (name === "amico") scena.sizeFace();
 }
 function morph(fn, el) {   // cambio tema con transizione a cerchio, se il browser la supporta
@@ -64,7 +70,7 @@ function morph(fn, el) {   // cambio tema con transizione a cerchio, se il brows
   if (el && el.getBoundingClientRect) { const r = el.getBoundingClientRect(), s = document.documentElement.style; s.setProperty("--vt-x", Math.round(r.left + r.width / 2) + "px"); s.setProperty("--vt-y", Math.round(r.top + r.height / 2) + "px"); }
   try { const vt = document.startViewTransition(fn); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p && p.catch(() => {})); } catch { fn(); }
 }
-$("theme").addEventListener("change", (e) => morph(() => applyTheme(e.target.value), e.target));
+$("theme").addEventListener("change", (e) => { const v = e.target.value; if (v === "crea") { temi.menu(); temi.apri(); } else morph(() => (v.startsWith("mio:") ? temi.usa(v.slice(4)) : applyTheme(v)), e.target); });
 $("btnMode").addEventListener("click", (e) => morph(() => { store.set("tobyMode", document.body.dataset.mode === "chiaro" ? "scuro" : "chiaro"); applyLook(); }, e.currentTarget));
 $("accent").addEventListener("change", (e) => { store.set("tobyAccent", e.target.value); applyLook(); if (e.target.value === "custom") $("accentCustom").click(); });
 $("accentCustom").addEventListener("input", (e) => { store.set("tobyAccentCustom", e.target.value); store.set("tobyAccent", "custom"); applyLook(); });
@@ -132,11 +138,11 @@ function codeBox(pre) {
   box.append(pre, b); return box;
 }
 function inline(parent, line) {
-  const re = /(\*\*[^*\n]+\*\*|`[^`\n]+`|(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|https?:\/\/[^\s)<>"]+)/g; let last = 0, m;
+  const re = /(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\*\*[^*\n]+\*\*|`[^`\n]+`|(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|https?:\/\/[^\s)<>"]+)/g; let last = 0, m;
   while ((m = re.exec(line))) {
     if (m.index > last) parent.append(line.slice(last, m.index));
     const tok = m[0]; let e;
-    if (tok.startsWith("**")) e = el("strong", "", tok.slice(2, -2)); else if (tok[0] === "`") e = el("code", "", tok.slice(1, -1)); else if (tok[0] === "*") e = el("em", "", tok.slice(1, -1));
+    if (tok[0] === "[") { const k = tok.indexOf("](http"); e = el("a", "", tok.slice(1, k)); e.href = tok.slice(k + 2, -1); e.target = "_blank"; e.rel = "noopener noreferrer"; } else if (tok.startsWith("**")) e = el("strong", "", tok.slice(2, -2)); else if (tok[0] === "`") e = el("code", "", tok.slice(1, -1)); else if (tok[0] === "*") e = el("em", "", tok.slice(1, -1));
     else { e = el("a", "", tok); e.href = tok; e.target = "_blank"; e.rel = "noopener noreferrer"; }
     parent.appendChild(e); last = m.index + tok.length;
   }
@@ -202,6 +208,23 @@ const livelli = creaLivelli({ el, bott, toast, vista, attivita: activity, memori
 const studio = creaStudio({ el, bott, svgIcon, toast, chiedi, vista, attivita: activity, memoria: store, premia: livelli.premia });
 const foco = creaTimer({ el, bott, toast, vista, attivita: activity, memoria: store, premia: livelli.premia, scena, materie: () => { const x = studio.perGiro().scuola; return [...new Set([...x.materie, ...x.mazzi, ...Object.values(x.orario).flat()])].sort((a, b) => a.localeCompare(b, "it")); } });
 const partite = creaPartite({ el, bott, attivita: activity, premia: livelli.premia, scena });
+const temi = creaTemi({ el, bott, toast, chiedi, attivita: activity, memoria: store, scena, rivesti: (base) => applyTheme(base, true) });
+function temaDaFrase(d) {
+  if (d.id) return temi.usa(d.id) ? `Ecco il tema **${d.nome}**.` : "Non trovo più quel tema."; if (d.base) { applyTheme(d.base); return `Ecco il tema **${BASI[d.base]}**.`; }
+  store.set("tobyMode", d.modo); applyLook(); return `Fatto: modalità ${d.modo === "chiaro" ? "chiara" : "scura"}.`;
+}
+// Le carte dal testo di una foto: le scrive il modello, e tengo solo quelle che si ritrovano nel testo.
+async function carteDaFoto(testo, pezzo, segnale) {
+  const id = motore.attivo || sceltaOra(); if (!id) throw new Error("Per scriverle da solo mi serve un modello."); if (!await accendi(id)) throw new Error("Il modello non si è acceso.");
+  await raffredda(); letto = ""; setBusy(true, "Preparo le carte…"); const parte = C.accorciaTesto(testo, 3200);
+  try { const r = await motore.rispondi({ messaggi: [{ role: "system", content: "Prepari domande per ripassare. Usi solo quello che c'è scritto nel testo." }, { role: "user", content: `Testo:\n"""\n${parte}\n"""\n\nScrivi 6 domande su questo testo, ognuna con la sua risposta breve. Una per riga, con la domanda, poi il segno = e poi la risposta. Per esempio:\nIn che anno cadde Roma? = nel 476\nChi scrisse la Divina Commedia? = Dante Alighieri` }], max: 500, segnale, pezzo: (t) => { pezzo(t); return true; } }); return fondate(carteDelModello(r.testo), parte); }
+  finally { setBusy(false); ripassa(); }
+}
+const foto = creaFoto({ el, bott, toast, attivita: activity, generaCarte: carteDaFoto, mazzi: () => studio.perGiro().scuola.mazzi, salvaCarte: studio.salvaCarte,
+  riposo: async () => { if (caldo || motore.attivo) { await raffredda(); await motore.spegni(); disegnaModelli(); } },   // leggere una foto vuole memoria: il modello si riaccende alla prossima domanda
+  salvaFile: async (t) => { const d = new Date(), base = `foto-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, ci = await file.nomi(); let n = base + ".txt"; for (let i = 2; ci.includes(n); i++) n = `${base}-${i}.txt`; await file.scrivi(n, t); nomiFile = await file.nomi(); stato(); return n; },
+  chiediA: (t) => { vista("chat"); $("input").value = t; autoGrow(); $("input").focus(); } });
+$("btnFoto").onclick = () => { if (busy) toast("Aspetta che finisca la risposta"); else foto.apri(); };
 if (largo.matches) $("cresci").open = false;
 $("studioChiudi").onclick = () => vista("chat");
 
@@ -217,6 +240,7 @@ function stato() {
 }
 const sceltaAuto = () => { const pesanti = motore.pesanti(), p = modelli.filter((m) => m.presente && !pesanti.includes(m.id)).sort((a, b) => b.forza - a.forza); return p[0] ? p[0].id : null; };
 const eAuto = () => store.get("tobyModello", "auto") === "auto";
+const sceltaOra = () => { const s = store.get("tobyModello", "auto"); return s !== "auto" && modelli.some((m) => m.id === s && m.presente) ? s : sceltaAuto(); };   // se quello scelto non c'e' piu', uso quello che c'e'
 const gb = (mb) => (mb >= 1000 ? (mb / 1000).toFixed(1).replace(".", ",") + " GB" : mb + " MB");
 function rigaModello(m, i) {
   const box = el("div", "model" + (motore.attivo === m.id ? " active" : "")), b = el("button", "scegli"), t = el("span"), s = motore.scarico, sta = s && s.id === m.id; b.type = "button";
@@ -274,10 +298,11 @@ function disegnaAbilita() {
   const voci = "speechSynthesis" in window && speechSynthesis.getVoices().some((v) => /^it/i.test(v.lang));
   const A = [
     ["Concentrazione e giochi", "pronta", "Senza modello: «studio storia per 25 minuti», «quanto ho studiato questa settimana?», «giochiamo», «impiccato»."],
+    ["Ricerca sul web", "serve internet", "Solo quando lo chiedi: «cerca sul web Garibaldi». Legge Wikipedia e prepara il link per Google. Parte solo la frase da cercare."], ["Testo dalle foto", "pronta", "Legge una pagina stampata dentro il telefono e ne fa un file o le carte per ripassare."], ["Temi tuoi", "pronta", "«crea un tema»: colori, sfondo e velocità scelti da te."],
     ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["Scadenze, voti e interrogazioni", "pronta", "Senza modello: «verifica di storia giovedì», «7 in mate», «che voto mi serve per avere 8 in mate?», «interrogami in storia»."], ["Orario, zaino e liste", "pronta", "Senza modello: «lunedì ho mate, storia e arte», «che ore ho domani?», «cosa metto nello zaino?», «aggiungi latte alla spesa»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
     ["Scrivere e chiacchierare", motore.attivo ? "accesa" : "serve un modello", "Con il modello che gira nel telefono.", !!modelli.length && !modelli.some((m) => m.presente)], ["Programmi", "pronta", "Esegue JavaScript in una gabbia: niente internet, massimo 5 secondi, sempre con la tua conferma."],
     ["Voce", voci ? "pronta" : "senza voce italiana", "Legge le risposte con le voci dell'iPhone. Per dettare usa il microfono della tastiera.", !voci],
-    ["Vista, immagini, modelli 3D, volti", "solo sul PC", "Servono modelli troppo grandi per il telefono.", true], ["Blender, ESP32, Telegram, ricerca web, Claude", "solo sul PC", "Servono i programmi del PC o internet: qui Toby è tutto locale.", true],
+    ["Descrivere e creare immagini, modelli 3D, volti", "solo sul PC", "Servono modelli troppo grandi per il telefono.", true], ["Blender, ESP32, Telegram, Claude", "solo sul PC", "Servono i programmi del PC.", true],
   ];
   $("abilList").replaceChildren(...A.map(([n, s, d, off]) => { const x = el("div", "ab" + (off ? " off" : "")); x.append(el("span", "nm", n), el("span", "st", s), el("small", "", d)); return x; }));
 }
@@ -288,7 +313,7 @@ let parlato = 0;
 function zitto() { parlato++; if ("speechSynthesis" in window) speechSynthesis.cancel(); scena.setSpeak(0); if (scena.getMood() === "speak") setMood("idle"); }
 function speak(text) {
   const v = localVoice(); if (!v) { toast("Non trovo una voce italiana nel telefono. Aggiungila in Impostazioni > Accessibilità > Contenuto letto ad alta voce", 5200); return; }
-  zitto(); const io = parlato, pulito = text.replace(/```[\s\S]*?```/g, " (codice) ").replace(/[*_`#>|]/g, "").replace(/https?:\S+/g, "link"), frasi = pulito.match(/[^.!?\n]+[.!?]*\n?/g) || [];
+  zitto(); const io = parlato, pulito = text.replace(/```[\s\S]*?```/g, " (codice) ").replace(/^\[[^\]\n]+\]\(http[^)]*\)$/gm, "").replace(/\[([^\]\n]+)\]\(http[^)]*\)/g, "$1").replace(/[*_`#>|]/g, "").replace(/https?:\S+/g, "link"), frasi = pulito.match(/[^.!?\n]+[.!?]*\n?/g) || [];
   const righe = frasi.map((x) => x.trim()).filter((x) => /[\p{L}\d]/u.test(x)); if (!righe.length) return;
   const anima = () => { if (io !== parlato) return; scena.setSpeak(.25 + .6 * Math.abs(Math.sin(performance.now() / 120) * Math.sin(performance.now() / 310))); requestAnimationFrame(anima); };
   righe.forEach((r, i) => { const u = new SpeechSynthesisUtterance(r); u.voice = v; u.lang = v.lang; if (!i) u.onstart = () => { if (io === parlato) { setMood("speak"); anima(); } }; if (i === righe.length - 1) u.onend = u.onerror = () => { if (io === parlato) zitto(); }; speechSynthesis.speak(u); });
@@ -314,15 +339,15 @@ async function send(text) {
   const etichetta = () => "Toby · telefono" + (motore.attivo ? " · " + (eAuto() ? "auto: " : "") + motore.attivo : "");
   const ridisegna = () => { prossimo = 0; if (!ultimoPezzo) return; const g = vicinoFondo(); if (!vivo) { vivo = addMessage("bot", ultimoPezzo, etichetta()); $("thinking").classList.remove("show"); } else { const c = vivo.querySelector(".corpo"); c.replaceChildren(); renderRich(c, ultimoPezzo); } giu(g); };
   const amb = {
-    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase, foco: foco.rispondi, record: partite.frase, velocita: motore.lettura,
+    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase, tema: temaDaFrase, foco: foco.rispondi, record: partite.frase, velocita: motore.lettura,
     attivita: activity, chiedi: (m) => chiedi(m), pezzo: (t) => { ultimoPezzo = t; if (!t) { togli(); $("thinking").classList.add("show"); } else if (!prossimo) prossimo = setTimeout(ridisegna, 90); },
   };
-  amb.scuola.timer = foco.acceso();
+  amb.scuola.timer = foco.acceso(); amb.scuola.temi = temi.perGiro();
   try {
     // se serve il modello ed e' spento, lo accendo adesso
     const d = riconosci(text, new Date(), nomiFile, amb.scuola);
     if ((!d || ["componi", "con_file"].includes(d.tipo)) && !motore.attivo) {
-      const id = eAuto() ? sceltaAuto() : store.get("tobyModello", "auto"); if (id && modelli.some((m) => m.id === id && m.presente)) { $("doingText").textContent = "Accendo " + id + "…"; if (!await accendi(id)) return; $("doingText").textContent = "Sto pensando…"; }
+      const id = sceltaOra(); if (id) { $("doingText").textContent = "Accendo " + id + "…"; if (!await accendi(id)) return; $("doingText").textContent = "Sto pensando…"; }
     }
     if (caldo && (!d || ["componi", "con_file"].includes(d.tipo))) {   // se sta gia' leggendo la conversazione lo lascio finire: quel lavoro serve anche a questa risposta
       const giuPerFerma = () => fermaCaldo.abort(); ferma.signal.addEventListener("abort", giuPerFerma, { once: true });
@@ -345,6 +370,7 @@ async function send(text) {
     if (voiceOn && r.testo && !r.fermato) speak(r.testo);
     if (r.apri && "interroga" in r.apri) setTimeout(() => { if (!busy) studio.interroga(r.apri.interroga); }, reduced ? 0 : 700);
     if (r.apri && r.apri.foco) apriDopo = setTimeout(() => { if (!busy && !$("input").value) foco.apri(); }, reduced ? 0 : 1100);
+    if (r.apri && (r.apri.temi || r.apri.foto)) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) { if (r.apri.foto) foto.apri(); else temi.apri(true); } }, reduced ? 0 : 600);
     if (r.apri && "gioco" in r.apri) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) partite.apri(r.apri.gioco); }, reduced ? 0 : 600);
   } catch (e) {
     togli();
@@ -378,6 +404,9 @@ const AIUTO = `Comandi:
 /livello              a che livello è il Nucleo
 /timer                concentrazione, con i minuti per materia
 /giochi               impiccato, numero, calcolo veloce
+/web <cosa>           cerca su Wikipedia
+/foto                 legge il testo da una foto
+/temi                 i tuoi colori e il tuo sfondo
 /nome <nome>          come ti chiami
 /motore auto | cpu    scheda grafica o solo processore
 /config  /log  /backup
@@ -385,7 +414,8 @@ const AIUTO = `Comandi:
 Senza comandi: «quanto fa 20% di 350», «crea il file spesa.txt con dentro: latte, pane», «ricordati che…»,
 «verifica di storia giovedì», «7 in mate», «interrogami in storia»,
 «lunedì ho mate, storia e arte», «cosa metto nello zaino?», «aggiungi latte alla spesa»,
-«studio storia per 25 minuti», «quanto ho studiato oggi?», «giochiamo»`;
+«studio storia per 25 minuti», «quanto ho studiato oggi?», «giochiamo»,
+«cerca sul web Giuseppe Garibaldi», «leggi una foto», «crea un tema»`;
 async function comando(text) {
   if (busy) { toast("Aspetta che finisca la risposta"); return; }
   const [c, ...resto] = text.trim().split(/\s+/), arg = resto.join(" ").trim(), low = arg.toLowerCase(), sys = (t) => { if (!largo.matches) vista("chat"); return addMessage("sys", t); }; activity("comando " + text, "cmd");
@@ -416,6 +446,9 @@ async function comando(text) {
     case "/dimentica": if (/^\d+$/.test(arg)) await send("dimentica il ricordo " + arg); else sys("Scrivi /dimentica seguito dal numero del ricordo (vedi /note)."); break;
     case "/giochi": partite.apri(low); break;
     case "/timer": foco.apri(); break;
+    case "/temi": temi.apri(); break;
+    case "/foto": foto.apri(); break;
+    case "/web": if (arg) await send("cerca sul web " + arg); else { vista("chat"); $("input").value = "cerca sul web "; autoGrow(); $("input").focus(); } break;
     case "/livello": sys(livelli.frase().replace(/\*\*/g, "")); break;
     case "/studio": vista("studio"); break;
     case "/cartella": case "/file": openFolders(); break;
@@ -463,7 +496,7 @@ $("fImport").onchange = async (e) => {
 };
 $("fRestore").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; ricordi, scadenze, voti, carte, liste e minuti di studio si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await studio.ricarica(); await livelli.ricarica(); await foco.ricarica(); await partite.ricarica(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi, ${r.messaggi} messaggi e ${r.scuola} voci tra scuola e liste`, 3600); }
+  try { const t = await f.text(); if (!await chiedi("Rimetto questa copia di Toby?\nLa conversazione viene sostituita; ricordi, scadenze, voti, carte, liste e minuti di studio si sommano e i file diversi vanno nell'Archivio.")) return; const r = await rimettiCopia(t); note = await kv.leggi("note", []); memoria = await kv.leggi("memoria", []); inizio = 0; mostraStoria(); await studio.ricarica(); await livelli.ricarica(); await foco.ricarica(); await partite.ricarica(); await temi.ricarica(); await disegnaFile(); toast(`Rimessi ${r.file} file, ${r.note} ricordi, ${r.messaggi} messaggi e ${r.scuola} voci tra scuola e liste`, 3600); }
   catch (x) { $("fReason").textContent = "Copia non rimessa: " + x.message; }
 };
 
@@ -522,15 +555,15 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) nasco
 addEventListener("pagehide", nascosta);
 
 async function avvio() {
-  const t0 = performance.now(); applyTheme(store.get("tobyTheme", "saggio")); showTab(TABS.some((t) => t.dataset.pane === store.get("tobyTab")) ? store.get("tobyTab") : "paneModels"); vista("chat"); scena.startScene(); import("./nucleo3d.js").catch(() => {});
+  const t0 = performance.now(); applyTheme(store.get("tobyTheme", "saggio"), true); showTab(TABS.some((t) => t.dataset.pane === store.get("tobyTab")) ? store.get("tobyTab") : "paneModels"); vista("chat"); scena.startScene(); import("./nucleo3d.js").catch(() => {});
   const via = () => { const s = $("splash"); if (s && !s.classList.contains("done")) { s.classList.add("done"); setTimeout(() => s.remove(), 600); } }; setTimeout(via, 2600);
-  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); await studio.ricarica(); await livelli.ricarica(); await foco.ricarica(); await partite.ricarica(); }
+  try { memoria = (await kv.leggi("memoria", [])).filter((m) => m && typeof m.content === "string"); note = await kv.leggi("note", []); nomiFile = await file.nomi(); await studio.ricarica(); await livelli.ricarica(); await foco.ricarica(); await partite.ricarica(); await temi.ricarica(); }
   catch (e) { addMessage("err", "Non riesco ad aprire la memoria del telefono: " + (e && e.message || e) + "\nSe sei in navigazione privata, apri Toby in una scheda normale."); }
   mostraStoria(); updateVoiceButton(); updateChrome(); const sw = serviceWorker();
   const caduto = motore.caduta(); motore.dimenticaCaduta(); if (caduto) motore.segnaPesante(caduto);
   await aggiornaModelli(); setTimeout(via, reduced ? 0 : Math.max(0, 750 - (performance.now() - t0))); await sw;
   if (caduto) { const m = addMessage("err", `L'ultima volta la pagina si è chiusa mentre usavo ${caduto}: forse è troppo pesante per questo telefono. Non lo riaccendo da solo.`); m.appendChild(bott("Scegli un altro modello", () => { showTab("paneModels"); vista("schede"); })); return; }
   if (!modelli.some((m) => m.presente)) { apriInizio(); return; }
-  const s = store.get("tobyModello", "auto"), id = s === "auto" ? sceltaAuto() : modelli.some((m) => m.id === s && m.presente) ? s : sceltaAuto(); if (id && !busy) await accendi(id);
+  const id = sceltaOra(); if (id && !busy) await accendi(id);
 }
 avvio();

@@ -88,6 +88,11 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
     e.preventDefault(); const mt = $("cartaMazzo").value.replace(/\s+/g, " ").trim().slice(0, 40), m = mt ? S.materia(mt, mazzi()) || mt.toLowerCase() : "generale", d = $("cartaD").value.trim().slice(0, 300), r = $("cartaR").value.trim().slice(0, 600);
     if (!d || !r) { $(d ? "cartaR" : "cartaD").focus(); toast(d ? "Manca la risposta" : "Manca la domanda"); return; } await carte.aggiungi({ mazzo: m, domanda: d, risposta: r }); $("cartaD").value = $("cartaR").value = ""; $("cartaD").focus(); await ricarica(); toast("Carta salvata in " + m);
   }));
+  async function salvaCarte(testo, mazzo) {   // da una foto: righe "domanda = risposta"
+    const mt = String(mazzo || "").replace(/\s+/g, " ").trim().slice(0, 40), m = mt ? S.materia(mt, mazzi()) || mt.toLowerCase() : "generale", { carte: nuove, scartate } = S.carteDaTesto(testo);
+    if (!nuove.length) return { errore: "Scrivi una carta per riga: domanda = risposta." }; if (scartate.length) return { errore: `In ${scartate.length === 1 ? "questa riga" : "queste righe"} manca « = »: ${scartate.slice(0, 2).join(" / ").slice(0, 120)}` }; if (dati.carte.length + nuove.length > MASSIMO) return { errore: "Hai troppe carte." };
+    await carte.aggiungi(nuove.map((c) => ({ mazzo: m, ...c }))); await ricarica(); return { detto: `${nuove.length === 1 ? "1 carta salvata" : nuove.length + " carte salvate"} in ${m}` };
+  }
   $("carteTante").onclick = prova(async () => {
     const mt = $("cartaMazzo").value.replace(/\s+/g, " ").trim().slice(0, 40), m = mt ? S.materia(mt, mazzi()) || mt.toLowerCase() : "generale", { carte: nuove, scartate } = S.carteDaTesto($("carteTesto").value); if (!nuove.length) { toast("Scrivi una carta per riga: domanda = risposta", 3400); return; }
     if (dati.carte.length + nuove.length > MASSIMO) { toast("Sono troppe carte"); return; } await carte.aggiungi(nuove.map((c) => ({ mazzo: m, ...c }))); $("carteTesto").value = scartate.join("\n"); await ricarica(); toast(`${nuove.length === 1 ? "1 carta salvata" : nuove.length + " carte salvate"} in ${m}` + (scartate.length ? `. ${scartate.length === 1 ? "1 riga" : scartate.length + " righe"} senza «=» da sistemare` : ""), 3600);
@@ -118,6 +123,6 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   return {
     ricarica, interroga, scheda,
     ogniTanto: () => { if (giornoVisto && giornoVisto !== S.giornoChiave(new Date())) { disegna(); pannelli.disegna(); return true; } return false; },      // a mezzanotte i giorni cambiano
-    perGiro: () => ({ scuola: { scadenze: S.prossime(dati.scadenze, new Date()), materie: materie(), mazzi: mazzi(), ...pannelli.dati() }, prossime: S.perIlModello(dati.scadenze, new Date()), obiettivi: dati.obiettivi }),
+    salvaCarte, perGiro: () => ({ scuola: { scadenze: S.prossime(dati.scadenze, new Date()), materie: materie(), mazzi: mazzi(), ...pannelli.dati() }, prossime: S.perIlModello(dati.scadenze, new Date()), obiettivi: dati.obiettivi }),
   };
 }

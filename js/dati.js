@@ -5,6 +5,7 @@
 //  - "file": i file di Toby (nome -> testo). Niente viene cancellato davvero:
 //            un file eliminato va nella cartella "Archivio/".
 // =============================================================================
+import { MASSIMO_TEMI, sano } from "./temi.js";
 import { percorsoSicuro } from "./cervello.js";
 import { sana, unisci } from "./crescita.js";
 import { daChiave } from "./scuola.js";
@@ -98,7 +99,7 @@ export const file = {
 export async function creaCopia() {
   const nomi = await file.nomi(), f = {};
   for (const n of nomi) f[n] = await file.leggi(n);
-  return JSON.stringify({ toby: "telefono", versione: 1, data: new Date().toISOString(), memoria: await kv.leggi("memoria", []), note: await kv.leggi("note", []), scadenze: await scadenze.tutte(), voti: await voti.tutte(), carte: await carte.tutte(), liste: await liste.tutte(), obiettivi: await kv.leggi("obiettivi", {}), orario: await kv.leggi("orario", {}), materiale: await kv.leggi("materiale", {}), crescita: sana(await kv.leggi("crescita", {})), sessioni: await sessioni.tutte(), record: sani(await kv.leggi("record", {})), file: f }, null, 1);
+  return JSON.stringify({ toby: "telefono", versione: 1, data: new Date().toISOString(), memoria: await kv.leggi("memoria", []), note: await kv.leggi("note", []), scadenze: await scadenze.tutte(), voti: await voti.tutte(), carte: await carte.tutte(), liste: await liste.tutte(), obiettivi: await kv.leggi("obiettivi", {}), orario: await kv.leggi("orario", {}), materiale: await kv.leggi("materiale", {}), crescita: sana(await kv.leggi("crescita", {})), sessioni: await sessioni.tutte(), record: sani(await kv.leggi("record", {})), temi: await kv.leggi("temi", []), file: f }, null, 1);
 }
 // Rimette una copia: i file che ci sono gia' e sono diversi finiscono prima nell'Archivio.
 export async function rimettiCopia(testo) {
@@ -124,5 +125,9 @@ export async function rimettiCopia(testo) {
   if (c.materiale && typeof c.materiale === "object") await kv.scrivi("materiale", { ...Object.fromEntries(Object.entries(c.materiale).filter(([m, v]) => m.length <= 40 && testoCorto(v, 120)).slice(0, 60)), ...await kv.leggi("materiale", {}) });
   if (c.crescita) await inFila(async () => kv.scrivi("crescita", unisci(await kv.leggi("crescita", {}), c.crescita)));
   if (c.record) await inFila(async () => kv.scrivi("record", unisciRecord(await kv.leggi("record", {}), c.record)));
+  if (Array.isArray(c.temi)) await inFila(async () => {   // i temi si sommano; con lo stesso nome vince quello che c'e' gia'
+    const ora = await kv.leggi("temi", []), nomi = new Set(ora.map((t) => String(t.nome).toLowerCase())), nuovi = []; for (const x of c.temi) { const t = sano(x); if (t && !nomi.has(t.nome.toLowerCase())) { nomi.add(t.nome.toLowerCase()); nuovi.push({ ...t, id: "t" + Date.now().toString(36) + nuovi.length }); } }
+    if (nuovi.length) await kv.scrivi("temi", [...ora, ...nuovi].slice(0, MASSIMO_TEMI));
+  });
   return { scuola, file: buoni.length, note: note.length, messaggi: messaggi.length };
 }

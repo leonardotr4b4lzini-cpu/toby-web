@@ -6,6 +6,7 @@
 //  3. Controlli: anti-bugia e pappagallo; se la risposta non va riprova una volta,
 //     se resta non vera la segna come "non verificata".
 // =============================================================================
+import { cercaWeb, google } from "./web.js";
 import * as C from "./cervello.js";
 import * as S from "./scuola.js";
 import * as G from "./giornata.js";
@@ -38,7 +39,18 @@ async function usa(nome, a, amb) {
 async function diretto(d, amb) {
   const no = (r) => (r.declined ? "Va bene, non tocco niente." : "Non ci sono riuscito: " + r.error + ".");
   switch (d.tipo) {
-    case "senza_internet": return `Qui nel telefono lavoro senza internet, quindi ${d.cosa} non posso saperlo. Preferisco dirtelo che inventare.`;
+    case "senza_internet": return `Da solo ${d.cosa} non posso saperlo: cerco solo su Wikipedia, e preferisco dirtelo che inventare.\n[Guarda su Google](${google(d.cosa.replace(/^(?:il|le) /, "") + " oggi")})`;
+    // --- ricerca sul web, temi e foto
+    case "google": return `Google non si lascia leggere da un'app come me, ma la ricerca è pronta:\n[Cerca «${d.cerca.replace(/[[\]*]/g, "")}» su Google](${google(d.cerca)})`;
+    case "web": {
+      const altro = `[Cerca su Google](${google(d.cerca)})`; amb.attivita("[Toby usa lo strumento: cerca su Wikipedia]", "tool"); let v;
+      try { v = await (amb.cerca || cercaWeb)(d.cerca, { segnale: amb.segnale }); } catch (e) { amb.attivita("[Errore] " + e.message, "bad"); return `Non ho cercato: ${e.message}.\n${altro}`; }
+      if (!v.length) return `Su Wikipedia non trovo niente per «${d.cerca}».\n${altro}`;
+      const voce = (x) => `[${x.titolo.replace(/[[\]*]/g, "")}](${x.url})`; return `**${v[0].titolo}**\n${v[0].testo}\n\nFonte: Wikipedia, ${voce(v[0])}.` + (v.length > 1 ? `\nAltre voci: ${v.slice(1).map(voce).join(", ")}.` : "") + "\n" + altro;
+    }
+    case "tema": return amb.tema(d);
+    case "tema_crea": amb.apri = { temi: true }; return "Volentieri! Scegli colori e sfondo: la pagina cambia mentre provi.";
+    case "foto": amb.apri = { foto: true }; return "Va bene: fammi vedere la pagina.";
     case "sveglia": return "Dal telefono non posso impostare sveglie o promemoria con avviso: usa l'app Orologio. Un timer sì, ma devi tenermi aperto: «timer di 25 minuti». Le scadenze invece le tengo io: scrivi «verifica di storia giovedì» e le vedi ogni volta che mi apri.";
     // --- timer e giochi
     case "foco_via": case "foco_basta": case "foco_ferma": case "foco_riprendi": case "foco_manca": case "foco_quanto": case "foco_apri": { const f = await amb.foco(d); if (d.tipo === "foco_apri" || (d.tipo === "foco_via" && /^(?:Via|Buona)/.test(f))) amb.apri = { foco: true }; return f; }

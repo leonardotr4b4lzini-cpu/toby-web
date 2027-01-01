@@ -289,7 +289,7 @@ export function ripulisci(testo) {
 export function istruzioni({ nome = "", note = [], scadenze = [], adesso = new Date(), strumenti = false } = {}) {
   const chi = nome ? nome : "chi ti scrive";
   let s = `Sei Toby, l'assistente pratico, collaborativo e amichevole di ${chi}. Rispondi in italiano naturale, diretto e senza mostrare ragionamenti interni. Ammetti quando non sai qualcosa e non inventare risultati.\n`
-    + `Giri dentro il telefono, senza internet: non puoi cercare sul web, mandare messaggi o impostare sveglie. Oggi è ${dataLunga(adesso)}.`;
+    + `Giri dentro il telefono: non puoi cercare sul web da solo (l'utente può scrivere «cerca sul web …»), mandare messaggi o impostare sveglie. Oggi è ${dataLunga(adesso)}.`;
   if (note.length) s += `\nCose che ti ha chiesto di ricordare:\n` + note.map((n) => "- " + n).join("\n");
   if (scadenze.length) s += `\nLe sue prossime scadenze:\n` + scadenze.map((n) => "- " + n).join("\n");
   if (strumenti) s += `\nHai degli strumenti per i file, i conti e i ricordi. Usali quando servono e di' che un'azione è riuscita solo dopo un risultato positivo. Non ripetere una chiamata già fallita.`;
@@ -309,3 +309,6 @@ export function taglia(messaggi, inizio, spazio) {
   while (i < messaggi.length - 1 && messaggi[i].role !== "user") i++;
   return i;
 }
+
+// Un pezzo iniziale di testo, tagliato alla fine di una frase.
+export function accorciaTesto(t, n) { t = String(t).trim(); if (t.length <= n) return t; const x = t.slice(0, n), i = x.lastIndexOf(". "); return i > n * .5 ? x.slice(0, i + 1) : x; }

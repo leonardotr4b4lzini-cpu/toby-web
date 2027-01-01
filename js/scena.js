@@ -146,7 +146,7 @@ function drawCore(t) {
   const main = mood === "error" ? palette.warn : palette.acc;
   const R = W * (hud ? .4 : .36);
   // tempo "accelerato" quando pensa, senza scatti
-  coreClock += Math.min(64, t - (coreLast || t)) * speed; coreLast = t;
+  coreClock += Math.min(64, t - (coreLast || t)) * speed * moto.velocita; coreLast = t;
   const T = coreClock;
   const P = (p) => { const s = 3.4 / (3.4 + p[2]); return [cx + p[0] * R * s, cy + p[1] * R * s, s]; };
 
@@ -326,6 +326,8 @@ function drawCore(t) {
   if (gl3dOn()) core3D.render(t);
 }
 let coreClock = 0, coreLast = 0;
+let moto = { velocita: 1, animato: true }, tempo = 0, prima = 0;   // temi tuoi: quanto corrono le animazioni e se lo sfondo si muove
+export function setMoto(velocita, animato) { moto = { velocita, animato }; }
 
 
 // ---- premi dei livelli (v6.5): una tinta per il Nucleo e un effetto attorno. Li sceglie livelli.js.
@@ -584,7 +586,8 @@ export function frame(t) {
     coreSpin.hover += ((coreSpin.over ? 1 : 0) - coreSpin.hover) * .12;
     coreSpin.kick *= .93;
     const theme = document.body.dataset.theme;
-    drawBackdrop(t, theme);
+    tempo += Math.min(200, t - (prima || t)) * moto.velocita; prima = t;
+    if (moto.animato) drawBackdrop(tempo, theme); else if (SW) sctx.clearRect(0, 0, SW, SH);
     conTinta(t, () => { if (theme === "amico") drawFace(t); else if (core.clientWidth) drawCore(t); });
   } catch (e) { if (!intoppi.n++) console.error("scena:", e); }
 }

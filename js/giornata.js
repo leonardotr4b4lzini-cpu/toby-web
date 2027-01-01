@@ -9,6 +9,9 @@
 import { GIORNI, MESI, giorniTra, nomeFile, pasqua, strumentoDiretto, trovaData } from "./cervello.js";
 import { richiestaFoco } from "./concentrazione.js";
 import { richiestaGioco } from "./giochi.js";
+import { richiestaFoto } from "./testofoto.js";
+import { richiestaTema } from "./temi.js";
+import { richiestaWeb } from "./web.js";
 import { CAPO, CHIAMA, FINE, giornoChiave, materia, pulisci, re, richiestaScuola, senzaArticolo } from "./scuola.js";
 
 // ---------------------------------------------------------------- orario
@@ -92,5 +95,5 @@ export function richiestaGiornata(testo, adesso = new Date(), { liste = [], orar
   return null;
 }
 // Tutto quello che Toby capisce senza modello: timer e giochi, liste e orario, poi scuola, poi conti, date, file e ricordi.
-export const riconosci = (testo, adesso, file, contesto) => richiestaFoco(testo, contesto) || richiestaGioco(testo) || richiestaGiornata(testo, adesso, contesto) || richiestaScuola(testo, adesso, contesto) || strumentoDiretto(testo, adesso, file);
+export const riconosci = (testo, adesso, file, contesto) => richiestaFoto(testo) || richiestaTema(testo, (contesto || {}).temi) || richiestaWeb(testo) || richiestaFoco(testo, contesto) || richiestaGioco(testo) || richiestaGiornata(testo, adesso, contesto) || richiestaScuola(testo, adesso, contesto) || strumentoDiretto(testo, adesso, file);
 export const nomeGiorno = (d) => `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
