@@ -17,7 +17,7 @@ import { creaTimer } from "./timer.js";
 import { creaPartite } from "./partite.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "6.6 telefono";
+const VERSIONE = "6.7 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -246,11 +246,19 @@ async function scarica(id) {
 }
 // Appena acceso, il modello legge gia' istruzioni e conversazione: la prima risposta parte prima.
 const sicura = () => memoria.filter((m) => !m.dubbia);   // le risposte non verificate non tornano al modello
-let caldo = null, fermaCaldo = null;
+let caldo = null, fermaCaldo = null, letto = "", ripasso = 0;   // letto = istruzioni e punto di partenza che il modello ha gia' in testa
+const sistemaOra = () => C.istruzioni({ nome: store.get("tobyNome", ""), note, scadenze: studio.perGiro().prossime });
+const impronta = (sis, da) => motore.attivo + "|" + da + "|" + sis;
 function scalda() {
-  fermaCaldo = new AbortController(); const sis = C.istruzioni({ nome: store.get("tobyNome", ""), note, scadenze: studio.perGiro().prossime });
-  inizio = C.taglia(sicura(), inizio, 900);   // a ogni apertura rilegge solo gli ultimi messaggi: piu' svelto e meno batteria
-  caldo = motore.rispondi({ messaggi: [{ role: "system", content: sis }, ...sicura().slice(inizio).map((m) => ({ role: m.role, content: m.content })), { role: "user", content: "Ciao" }], max: 1, segnale: fermaCaldo.signal }).catch(() => {}).then(() => { caldo = null; });
+  letto = "";
+  const sis = sistemaOra(); fermaCaldo = new AbortController(); const io = fermaCaldo.signal;
+  inizio = C.taglia(sicura(), inizio, C.spazioStoria(motore.lettura)); const segno = impronta(sis, inizio);
+  caldo = motore.rispondi({ messaggi: [{ role: "system", content: sis }, ...sicura().slice(inizio).map((m) => ({ role: m.role, content: m.content })), { role: "user", content: "Ciao" }], max: 1, segnale: io }).then(() => { if (!io.aborted) letto = segno; }).catch(() => {}).then(() => { caldo = null; });
+}
+// Dopo una risposta: se la prossima domanda costringerebbe il modello a rileggere, lo fa adesso mentre tu leggi.
+function ripassa() {
+  clearTimeout(ripasso); if (!motore.attivo) return;
+  ripasso = setTimeout(() => { if (busy || caldo || document.hidden || !motore.attivo || motore.occupato) return; if (impronta(sistemaOra(), C.taglia(sicura(), inizio, C.spazioStoria(motore.lettura))) !== letto) scalda(); }, 1200);
 }
 async function raffredda() { if (caldo) { fermaCaldo.abort(); await caldo; } }
 async function accendi(id) {
@@ -294,7 +302,7 @@ if ("speechSynthesis" in window) speechSynthesis.addEventListener?.("voiceschang
 async function salvaMemoria() { if (memoria.length > 50) { const via = memoria.length - 50; memoria = memoria.slice(via); inizio = Math.max(0, inizio - via); } await kv.scrivi("memoria", memoria); }
 let apriDopo = 0;   // timer o gioco da aprire dopo la risposta: se scrivi altro non ti sposto
 async function send(text) {
-  clearTimeout(apriDopo);
+  clearTimeout(apriDopo); clearTimeout(ripasso);
   text = (text || "").trim(); if (!text) return;
   if (busy) { toast("Sto ancora rispondendo: premi Ferma per interrompermi"); return; }
   if (text.length > 6000) { addMessage("err", "Il messaggio è troppo lungo per il telefono (massimo 6000 caratteri). Salvalo come file e chiedimi di leggerlo."); return; }
@@ -306,7 +314,7 @@ async function send(text) {
   const etichetta = () => "Toby · telefono" + (motore.attivo ? " · " + (eAuto() ? "auto: " : "") + motore.attivo : "");
   const ridisegna = () => { prossimo = 0; if (!ultimoPezzo) return; const g = vicinoFondo(); if (!vivo) { vivo = addMessage("bot", ultimoPezzo, etichetta()); $("thinking").classList.remove("show"); } else { const c = vivo.querySelector(".corpo"); c.replaceChildren(); renderRich(c, ultimoPezzo); } giu(g); };
   const amb = {
-    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase, foco: foco.rispondi, record: partite.frase,
+    motore, note, nome: store.get("tobyNome", ""), nomiFile, inizio, fatti: fatti.flat(), memoria: sicura(), segnale: ferma.signal, ...studio.perGiro(), livello: livelli.frase, foco: foco.rispondi, record: partite.frase, velocita: motore.lettura,
     attivita: activity, chiedi: (m) => chiedi(m), pezzo: (t) => { ultimoPezzo = t; if (!t) { togli(); $("thinking").classList.add("show"); } else if (!prossimo) prossimo = setTimeout(ridisegna, 90); },
   };
   amb.scuola.timer = foco.acceso();
@@ -322,7 +330,7 @@ async function send(text) {
     }
     const r = await giro(text, amb); togli();
     ultimoTempo = ((performance.now() - t0) / 1000).toFixed(1).replace(".", ",") + " s" + (r.tempi && r.tempi.predicted_per_second ? ` · ${Math.round(r.tempi.predicted_per_second)} token/s` : "");
-    inizio = r.inizio; fatti.push(r.riusciti.slice()); fatti = fatti.slice(-4);
+    inizio = r.inizio; if (!r.diretto) letto = r.strumenti ? "" : impronta(r.sistema, inizio); fatti.push(r.riusciti.slice()); fatti = fatti.slice(-4);
     memoria.push({ role: "user", content: text });
     if (r.testo) {
       const m = addMessage("bot", r.testo, r.diretto ? "Toby" : etichetta()); m.style.animation = "none";
@@ -342,7 +350,7 @@ async function send(text) {
     togli();
     if (e.serveModello) { const m = addMessage("err", "Per questa domanda mi serve un modello, e nel telefono non ce n'è ancora uno."); m.appendChild(bott("Scegli il modello", () => { showTab("paneModels"); vista("schede"); })); }
     else { activity(String(e.message || e), "bad"); addMessage("err", "Qualcosa è andato storto: " + (e.message || e)); await motore.spegni(); setMood("error"); coreWave("warn"); setTimeout(() => { if (scena.getMood() === "error") setMood("idle"); }, 4000); }
-  } finally { ferma = null; if (busy) setBusy(false); disegnaModelli(); }
+  } finally { ferma = null; if (busy) setBusy(false); disegnaModelli(); ripassa(); }
 }
 $("composer").addEventListener("submit", (e) => { e.preventDefault(); if (busy) { if (ferma) ferma.abort(); return; } const t = $("input").value; $("input").value = ""; autoGrow(); send(t); });
 $("input").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $("composer").requestSubmit(); } });

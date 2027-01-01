@@ -39,6 +39,14 @@ export const motore = {
   segnaPesante(id) { pref.set("tobyPesanti", JSON.stringify([...new Set([...this.pesanti(), id])])); },
   perdona(id) { pref.set("tobyPesanti", JSON.stringify(this.pesanti().filter((x) => x !== id))); },
 
+  // Quanti token legge al secondo il modello acceso (0 = non lo so ancora). Serve a decidere quanta conversazione dargli.
+  get lettura() { try { const x = JSON.parse(pref.get("tobyLettura", "{}"))[attivo]; return x > 0 ? x : 0; } catch { return 0; } },
+  segnaLettura(t) {
+    if (!attivo || !t || !(t.prompt_n >= 100) || !(t.prompt_per_second > 0)) return;
+    let x = {}; try { x = JSON.parse(pref.get("tobyLettura", "{}")) || {}; } catch { /* riparto da zero */ }
+    const prima = x[attivo] > 0 ? x[attivo] : 0; x[attivo] = Math.round((prima ? prima * .6 + t.prompt_per_second * .4 : t.prompt_per_second) * 10) / 10; pref.set("tobyLettura", JSON.stringify(x));
+  },
+
   // Modelli gia' nel telefono: [{ id, mb, ... , presente: true }]
   async elenco() {
     let nel = [];
@@ -116,6 +124,7 @@ export const motore = {
         if (s.finish_reason) fine = s.finish_reason;
       }
     } catch (e) { if (!ferma.signal.aborted) throw e; } finally { pref.set("tobyCarico", null); if (segnale) segnale.removeEventListener("abort", via); }
+    this.segnaLettura(tempi);
     return { testo, chiamate: chiamate.filter(Boolean), fine: ferma.signal.aborted && !interrotto ? "fermato" : fine, tempi };
   },
 };

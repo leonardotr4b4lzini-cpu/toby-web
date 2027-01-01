@@ -167,8 +167,9 @@ async function conModello(domanda, d, amb) {
   if (componi) testoDomanda = `Scrivi ${d.richiesta.replace(/^(?:con|che contiene|che contenga|contenente)\s+(?:dentro\s+)?/i, "").replace(/[.\s]+$/, "")}.\nRispondi solo con il testo richiesto, senza commenti prima o dopo.`;
 
   const spazio = CONTESTO - MAX_RISPOSTA - C.stimaToken(sistema) - C.stimaToken(testoDomanda) - strumenti.length * 70;
-  const inizio = C.taglia(amb.memoria, amb.inizio, Math.max(300, spazio));
-  const base = [{ role: "system", content: sistema }, ...amb.memoria.slice(inizio).map((m) => ({ role: m.role, content: m.content })), { role: "user", content: testoDomanda }];
+  // Con gli strumenti il modello deve comunque rileggere da capo: gli do meno conversazione e non sposto il punto di partenza delle altre domande.
+  const storia = C.spazioStoria(amb.velocita), da = C.taglia(amb.memoria, amb.inizio, Math.max(300, Math.min(spazio, strumenti.length ? storia * .6 : storia))), inizio = strumenti.length ? amb.inizio : da;
+  const base = [{ role: "system", content: sistema }, ...amb.memoria.slice(da).map((m) => ({ role: m.role, content: m.content })), { role: "user", content: testoDomanda }];
   const precedenti = C.risposteRecenti(amb.memoria, domanda);
   const creativo = !strumenti.length && !(d && d.tipo === "con_file");
   let tempi = null, ultimo = "", motivo = "";
@@ -185,7 +186,7 @@ async function conModello(domanda, d, amb) {
       });
       tempi = r.tempi || tempi;
       const testo = C.ripulisci(fermatoPerGiri ? ultimo : r.testo);
-      if (r.fine === "fermato") return { testo: testo ? testo + " …" : "", fermato: true, verificata: true, inizio, riusciti, tempi };
+      if (r.fine === "fermato") return { testo: testo ? testo + " …" : "", fermato: true, verificata: true, inizio, sistema, strumenti: strumenti.length > 0, riusciti, tempi };
       if (!r.chiamate.length || chiamate >= CHIAMATE) { ultimo = testo; break; }
       messaggi.push({ role: "assistant", content: testo || "", tool_calls: r.chiamate.map((c) => ({ id: c.id, type: "function", function: { name: c.nome, arguments: c.argomenti || "{}" } })) });
       for (const c of r.chiamate) {
@@ -205,14 +206,14 @@ async function conModello(domanda, d, amb) {
       const contenuto = senzaRecinto(ultimo);
       if (!contenuto) { motivo = "risposta vuota"; continue; }
       const r = await usa("write_file", { path: d.file, content: contenuto }, amb);
-      return { testo: r.ok ? `Ho creato il file **${r.path}**:\n\n${/\.(txt|md)$/i.test(r.path) ? contenuto : "```\n" + contenuto + "\n```"}` : r.declined ? "Va bene, non tocco niente." : "Non ci sono riuscito: " + r.error + ".", verificata: true, inizio, riusciti, tempi };
+      return { testo: r.ok ? `Ho creato il file **${r.path}**:\n\n${/\.(txt|md)$/i.test(r.path) ? contenuto : "```\n" + contenuto + "\n```"}` : r.declined ? "Va bene, non tocco niente." : "Non ci sono riuscito: " + r.error + ".", verificata: true, inizio, sistema, strumenti: strumenti.length > 0, riusciti, tempi };
     }
     // strumenti riusciti in questo turno o in quelli appena passati: "sì, l'ho creato" e' vero anche dopo
     motivo = C.pappagallo(ultimo, { sistema, precedenti, domanda }) || C.bugia(ultimo, [...riusciti, ...(amb.fatti || [])], !!amb.conferma);
-    if (!motivo) return { testo: ultimo, verificata: true, inizio, riusciti, tempi };
+    if (!motivo) return { testo: ultimo, verificata: true, inizio, sistema, strumenti: strumenti.length > 0, riusciti, tempi };
     amb.attivita("[Controllo] " + motivo + (prova ? "" : ": riprovo"), "bad");
   }
-  if (/copia|ripete|vuota|lingua/.test(motivo) || !ultimo) return { testo: "Non mi è venuta una risposta buona. Prova a dirmelo con altre parole, oppure scegli un modello più grande nella scheda Modelli.", verificata: true, fallita: true, inizio, riusciti, tempi };
-  return { testo: ultimo, verificata: false, inizio, riusciti, tempi };
+  if (/copia|ripete|vuota|lingua/.test(motivo) || !ultimo) return { testo: "Non mi è venuta una risposta buona. Prova a dirmelo con altre parole, oppure scegli un modello più grande nella scheda Modelli.", verificata: true, fallita: true, inizio, sistema, strumenti: strumenti.length > 0, riusciti, tempi };
+  return { testo: ultimo, verificata: false, inizio, sistema, strumenti: strumenti.length > 0, riusciti, tempi };
 }
 function senzaRecinto(t) { const m = /^\s*```[^\n]*\n([\s\S]*?)\n?```\s*$/.exec(t); return (m ? m[1] : t).trim(); }

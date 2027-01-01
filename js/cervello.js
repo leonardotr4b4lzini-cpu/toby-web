@@ -297,11 +297,15 @@ export function istruzioni({ nome = "", note = [], scadenze = [], adesso = new D
 }
 // Stima dei "token" di un testo (circa 3,2 caratteri l'uno in italiano).
 export const stimaToken = (s) => Math.ceil(String(s || "").length / 3.2) + 4;
+// Quanta conversazione dare al modello (in token). "velocita" = token letti al secondo su questo telefono: dopo un taglio
+// la rilettura deve durare pochi secondi, quindi un telefono veloce tiene piu' conversazione e uno lento di meno.
+export const STORIA_MINIMA = 700, STORIA_MASSIMA = 1800;
+export const spazioStoria = (velocita) => (velocita > 0 ? Math.round(Math.min(STORIA_MASSIMA, Math.max(STORIA_MINIMA, velocita * 6))) : STORIA_MINIMA);
 // Sceglie da quale messaggio partire per stare nello spazio del modello. Taglia a blocchi: cosi' il modello riusa cio' che ha gia' letto.
 export function taglia(messaggi, inizio, spazio) {
   const costo = (da) => messaggi.slice(da).reduce((n, m) => n + stimaToken(m.content), 0);
   let i = Math.min(inizio, messaggi.length);
-  if (costo(i) > spazio) while (i < messaggi.length - 1 && costo(i) > spazio * .6) i++;
+  if (costo(i) > spazio) while (i < messaggi.length - 1 && costo(i) > spazio * .5) i++;
   while (i < messaggi.length - 1 && messaggi[i].role !== "user") i++;
   return i;
 }

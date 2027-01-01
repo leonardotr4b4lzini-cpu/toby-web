@@ -7,7 +7,7 @@
 //  I modelli NON passano di qui: li conserva il motore nella sua memoria.
 //  Quando cambi un file di Toby cambia VERSIONE (lo fa prove/versione.mjs).
 // =============================================================================
-const VERSIONE = "toby-b229ccd25b";
+const VERSIONE = "toby-31e3037d64";
 const GUSCIO = /*elenco*/["./","css/toby.css","fonts/bricolage-grotesque-400-normal.woff2","fonts/bricolage-grotesque-700-normal.woff2","fonts/crimson-pro-400-italic.woff2","fonts/crimson-pro-400-normal.woff2","fonts/crimson-pro-600-normal.woff2","fonts/geist-mono-400-normal.woff2","fonts/geist-mono-600-normal.woff2","fonts/instrument-sans-400-normal.woff2","fonts/instrument-sans-600-normal.woff2","fonts/instrument-serif-400-italic.woff2","fonts/instrument-serif-400-normal.woff2","fonts/tektur-500-normal.woff2","fonts/tektur-700-normal.woff2","icone/apple-touch-icon.png","icone/icona-192.png","icone/icona-512.png","js/app.js","js/cervello.js","js/concentrazione.js","js/crescita.js","js/dati.js","js/giochi.js","js/giornata.js","js/giro.js","js/livelli.js","js/motore.js","js/nucleo3d.js","js/pannelli.js","js/partite.js","js/scena.js","js/scuola.js","js/strumenti.js","js/studio.js","js/timer.js","manifest.webmanifest","motore/wllama.js"]/*fine*/;
 self.addEventListener("install", (e) => e.waitUntil(caches.open(VERSIONE).then((c) => c.addAll(GUSCIO.map((u) => new Request(u, { cache: "reload" }))))));
 self.addEventListener("activate", (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith("toby-") && k !== VERSIONE && k !== "toby-motore-4.1.0") await caches.delete(k); await self.clients.claim(); })()));
