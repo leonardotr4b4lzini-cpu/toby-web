@@ -8,11 +8,12 @@ import * as S from "./scuola.js";
 import { dataLunga, giorniTra } from "./cervello.js";
 import { kv, scadenze, voti, carte, MASSIMO } from "./dati.js";
 import { creaPannelli } from "./pannelli.js";
+import { creaMappe } from "./mappeui.js";
 
 const $ = (id) => document.getElementById(id);
-const SCHEDE = ["stScadenze", "stVoti", "stCarte", "stOrario", "stListe"];
+const SCHEDE = ["stScadenze", "stVoti", "stCarte", "stMappe", "stOrario", "stListe"];
 
-export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, attivita, memoria, premia, sfida, ascolta }) {
+export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, attivita, memoria, premia, sfida, ascolta, condividi }) {
   let avviso = null; const toast = (t, ms) => { if (avviso) avviso.remove(); avviso = avvisa(t, ms); };   // uno alla volta
   const dati = { scadenze: [], voti: [], carte: [], obiettivi: {} }; let esame = null, giornoVisto = "", coperto = false;
   const materie = () => [...new Set(dati.voti.map((v) => v.materia))], mazzi = () => [...new Set(dati.carte.map((c) => c.mazzo))].sort((a, b) => a.localeCompare(b, "it"));
@@ -20,8 +21,10 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   const vuoto = (t) => el("p", "vuoto", t);
   const prova = (f) => async (...a) => { try { await f(...a); } catch (e) { toast("Non salvato: " + (e && e.message || e), 4200); attivita(String(e && e.message || e), "bad"); } };
 
-  async function ricarica() { [dati.scadenze, dati.voti, dati.carte, dati.obiettivi] = await Promise.all([scadenze.tutte(), voti.tutte(), carte.tutte(), kv.leggi("obiettivi", {})]); await pannelli.ricarica(); disegna(); }
+  async function ricarica() { [dati.scadenze, dati.voti, dati.carte, dati.obiettivi] = await Promise.all([scadenze.tutte(), voti.tutte(), carte.tutte(), kv.leggi("obiettivi", {})]); await pannelli.ricarica(); await mappe.ricarica(); disegna(); }
   const pannelli = creaPannelli({ el, bott, toast, chiedi, prova, cestino, premia, scadenze: () => dati.scadenze });
+  const mappe = creaMappe({ el, bott, toast, chiedi, attivita, premia, prova, cestino, condividi: (f) => condividi(f.name, f, f.type), vaiA: () => { scheda("stMappe"); vista("studio"); },
+    salvaCarte: async (v, titolo) => { const m = S.materia(titolo, mazzi()) || titolo.toLowerCase().slice(0, 40), nuove = v.filter((c) => !dati.carte.some((y) => y.mazzo === m && y.domanda === c.domanda && y.risposta === c.risposta)); if (!nuove.length) return "Queste carte ci sono già in " + m; await carte.aggiungi(nuove.map((c) => ({ mazzo: m, ...c }))); await ricarica(); return `${nuove.length === 1 ? "1 carta salvata" : nuove.length + " carte salvate"} in ${m}`; } });
   function disegna() { giornoVisto = S.giornoChiave(new Date()); striscia(); disegnaScadenze(); disegnaVoti(); if (!esame) disegnaCarte(); }
 
   // ---------------------------------------------------------------- striscia in cima alla chat
@@ -123,6 +126,6 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
   return {
     ricarica, interroga, scheda,
     ogniTanto: () => { if (giornoVisto && giornoVisto !== S.giornoChiave(new Date())) { disegna(); pannelli.disegna(); return true; } return false; },      // a mezzanotte i giorni cambiano
-    salvaCarte, carte: () => dati.carte, perGiro: () => ({ scuola: { scadenze: S.prossime(dati.scadenze, new Date()), materie: materie(), mazzi: mazzi(), ...pannelli.dati() }, prossime: S.perIlModello(dati.scadenze, new Date()), obiettivi: dati.obiettivi }),
+    mappe, salvaCarte, carte: () => dati.carte, perGiro: () => ({ scuola: { scadenze: S.prossime(dati.scadenze, new Date()), materie: materie(), mazzi: mazzi(), ...pannelli.dati() }, prossime: S.perIlModello(dati.scadenze, new Date()), obiettivi: dati.obiettivi }),
   };
 }

@@ -80,7 +80,7 @@
     </div>
     <details class="cresci" id="foco" open><summary id="focoTitolo"></summary><div id="focoCorpo"></div></details>
     <details class="cresci" id="cresci" open><summary id="cresciTitolo"></summary><div id="cresciCorpo"></div></details>
-    <button type="button" class="gioca" id="giocaBtn">Giochi</button>
+    <button type="button" class="gioca" id="giocaBtn">Giochi</button><button type="button" class="gioca" id="amiciBtn">Toby e Bit</button>
     <div class="stats">
       <div class="stat"><span>Modello</span><span id="stModel">–</span></div>
       <div class="stat"><span>Modalità</span><span id="stMode">telefono</span></div>
@@ -132,6 +132,7 @@
       <button type="button" role="tab" data-studio="stScadenze" aria-controls="stScadenze">Scadenze</button>
       <button type="button" role="tab" data-studio="stVoti" aria-controls="stVoti">Voti</button>
       <button type="button" role="tab" data-studio="stCarte" aria-controls="stCarte">Interrogami</button>
+      <button type="button" role="tab" data-studio="stMappe" aria-controls="stMappe">Mappe</button>
       <button type="button" role="tab" data-studio="stOrario" aria-controls="stOrario">Orario</button>
       <button type="button" role="tab" data-studio="stListe" aria-controls="stListe">Liste</button>
       <button type="button" class="chiudi" id="studioChiudi" aria-label="Torna alla chat">✕</button>
@@ -151,6 +152,10 @@
         <details class="blocco"><summary>Aggiungine tante insieme</summary><p class="hint">Una per riga: domanda = risposta. Vanno nella materia scritta qui sopra.</p><textarea id="carteTesto" rows="5" placeholder="dog = cane&#10;cat = gatto" aria-label="Carte, una per riga"></textarea><button type="button" id="carteTante">Salva tutte</button></details>
       </div>
       <div class="esame" id="esame" hidden></div>
+    </div>
+    <div class="pane" id="stMappe" role="tabpanel" hidden>
+      <div id="mappeLista"></div>
+      <form class="aggiungi carta" id="mappaForm"><h4>Nuova mappa</h4><input id="mappaNome" type="text" maxlength="60" placeholder="Titolo, es. Rivoluzione francese" aria-label="Titolo della mappa" autocomplete="off"><textarea id="mappaTesto" rows="6" maxlength="6000" placeholder="Cause&#10;- Fame&#10;- Tasse&#10;Fasi&#10;Protagonisti" aria-label="Rami, uno per riga"></textarea><p class="hint">Una riga per ramo. Metti «- » davanti ai rami più piccoli.</p><button class="primary" type="submit">Crea la mappa</button></form>
     </div>
     <div class="pane" id="stOrario" role="tabpanel" hidden>
       <div id="zainoBox"></div>
@@ -188,6 +193,8 @@
           <button type="button" data-cmd="/foto">Leggi foto</button>
           <button type="button" data-cmd="/temi">Temi</button>
           <button type="button" data-cmd="/guardaroba">Vestiti</button>
+          <button type="button" data-cmd="/amici">Toby e Bit</button>
+          <button type="button" data-cmd="/mappe">Mappe</button>
           <button type="button" data-text="Mostrami i file">File</button>
           <button type="button" data-cmd="/memoria clear">Nuova chat</button>
           <button type="button" data-cmd="/memoria">Memoria</button>
@@ -221,6 +228,17 @@
 <dialog id="gioco" aria-labelledby="giocoTitolo">
   <h3 id="giocoTitolo">Giochi</h3><button class="xclose" id="giocoClose" type="button" aria-label="Chiudi">✕</button>
   <div id="giocoCorpo" tabindex="-1"></div>
+</dialog>
+<dialog id="mappaDlg" aria-labelledby="mappaTitolo">
+  <h3 id="mappaTitolo">Mappa</h3><button class="xclose" id="mappaClose" type="button" aria-label="Chiudi">✕</button>
+  <div id="mappaCorpo"></div>
+</dialog>
+<dialog id="amiciDlg" aria-labelledby="amiciTitolo">
+  <h3 id="amiciTitolo">Toby e Bit</h3><button class="xclose" id="amiciClose" type="button" aria-label="Chiudi">✕</button>
+  <canvas id="amiciFacce" aria-hidden="true"></canvas>
+  <div id="amiciLog" role="log" aria-label="Chat di Toby e del suo amico" tabindex="0"></div>
+  <div id="amiciFare"></div>
+  <form id="amiciForm"><input id="amiciTesto" type="text" maxlength="400" aria-label="Scrivi nella loro chat" autocomplete="off" enterkeyhint="send"><button type="button" id="amiciSalta" hidden>Veloce</button><button class="primary" id="amiciInvia" type="submit">Invia</button></form>
 </dialog>
 <dialog id="voceDlg" aria-labelledby="voceTitolo">
   <h3 id="voceTitolo">Ad alta voce</h3><button class="xclose" id="voceClose" type="button" aria-label="Chiudi">✕</button>

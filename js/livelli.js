@@ -34,5 +34,5 @@ export function creaLivelli({ el, bott, toast, vista, attivita, memoria, scena, 
   }
   async function ricarica() { s = K.sana(await kv.leggi("crescita", K.VUOTA)); disegna(); applica(); guardaroba().applica(); }
   const frase = () => { const n = K.livello(s.punti), d = K.LIVELLI[n], f = K.filaOra(s, new Date()); return `Sono al **livello ${n}, ${K.LIVELLI[n - 1].nome}**, con ${s.punti} punti.${f ? ` Siamo a **${f} ${f === 1 ? "giorno" : "giorni di fila"}**.` : ""}${d ? ` Mancano ${d.da - s.punti} punti per «${d.nome}».` : " Hai sbloccato tutto!"}\nEffetti e colori li scegli nella sezione Nucleo.`; };
-  return { ricarica, premia, frase, disegna, livello: () => K.livello(s.punti) };
+  return { ricarica, premia, frase, disegna, livello: () => K.livello(s.punti), fila: () => K.filaOra(s, new Date()) };
 }

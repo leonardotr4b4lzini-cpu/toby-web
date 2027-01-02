@@ -53,10 +53,11 @@ export const elenco = (chiave) => ({
   togli: (ids) => inFila(async () => { const via = new Set([].concat(ids)); await kv.scrivi(chiave, (await kv.leggi(chiave, [])).filter((x) => !via.has(x.id))); }),
   cambia: (id, campi) => inFila(async () => { await kv.scrivi(chiave, (await kv.leggi(chiave, [])).map((x) => (x.id === id ? { ...x, ...campi, id } : x))); }),
 });
-export const scadenze = elenco("scadenze"), voti = elenco("voti"), carte = elenco("carte"), liste = elenco("liste"), sessioni = elenco("sessioni");
+export const scadenze = elenco("scadenze"), voti = elenco("voti"), carte = elenco("carte"), liste = elenco("liste"), sessioni = elenco("sessioni"), mappe = elenco("mappe");
 // Controlla le voci di una copia: tiene solo quelle scritte bene, con i soli campi conosciuti.
 const testoCorto = (x, n) => (typeof x === "string" && x.trim() ? x.slice(0, n) : null), giornoOk = (x) => (typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null), intero = (x) => (Number.isInteger(x) && x >= 0 ? x : 0);
 const FORME = {
+  mappe: (x) => { const titolo = testoCorto(x.titolo, 60), testo = testoCorto(x.testo, 6000); return titolo && testo && { titolo, testo }; },
   sessioni: (x) => { const m = testoCorto(x.materia, 40); return m && Number.isInteger(x.minuti) && x.minuti >= 1 && x.minuti <= 180 && daChiave(x.data) && { materia: m, minuti: x.minuti, data: x.data }; },
   liste: (x) => { const lista = testoCorto(x.lista, 30), testo = testoCorto(x.testo, 100); return lista && testo && { lista, testo, fatta: x.fatta === true }; },
   scadenze: (x) => { const testo = testoCorto(x.testo, 120), data = giornoOk(x.data); return testo && data && { testo, data }; },
@@ -99,7 +100,7 @@ export const file = {
 export async function creaCopia() {
   const nomi = await file.nomi(), f = {};
   for (const n of nomi) f[n] = await file.leggi(n);
-  return JSON.stringify({ toby: "telefono", versione: 1, data: new Date().toISOString(), memoria: await kv.leggi("memoria", []), note: await kv.leggi("note", []), scadenze: await scadenze.tutte(), voti: await voti.tutte(), carte: await carte.tutte(), liste: await liste.tutte(), obiettivi: await kv.leggi("obiettivi", {}), orario: await kv.leggi("orario", {}), materiale: await kv.leggi("materiale", {}), crescita: sana(await kv.leggi("crescita", {})), sessioni: await sessioni.tutte(), record: sani(await kv.leggi("record", {})), temi: await kv.leggi("temi", []), file: f }, null, 1);
+  return JSON.stringify({ toby: "telefono", versione: 1, data: new Date().toISOString(), memoria: await kv.leggi("memoria", []), note: await kv.leggi("note", []), scadenze: await scadenze.tutte(), voti: await voti.tutte(), carte: await carte.tutte(), liste: await liste.tutte(), obiettivi: await kv.leggi("obiettivi", {}), orario: await kv.leggi("orario", {}), materiale: await kv.leggi("materiale", {}), crescita: sana(await kv.leggi("crescita", {})), sessioni: await sessioni.tutte(), mappe: await mappe.tutte(), record: sani(await kv.leggi("record", {})), temi: await kv.leggi("temi", []), file: f }, null, 1);
 }
 // Rimette una copia: i file che ci sono gia' e sono diversi finiscono prima nell'Archivio.
 export async function rimettiCopia(testo) {

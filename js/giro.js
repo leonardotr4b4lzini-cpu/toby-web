@@ -50,6 +50,8 @@ async function diretto(d, amb) {
     }
     case "voce": if (d.manca) return `Non trovo il file «${d.manca}».`; if (d.file) { amb.apri = { voce: { file: d.file } }; return `Ti leggo **${d.file}**.`; }
       { const M = amb.scuola.mazzi || []; if (!M.length) return "Per il ripasso ad alta voce mi servono le tue carte. Scrivile nella sezione Studio, oppure fotografa una pagina e premi «Fai le carte»."; if (d.mazzo && !M.includes(d.mazzo)) return `Non ho carte di «${d.mazzo}». Ho: ${M.join(", ")}.`; } amb.apri = { voce: { mazzo: d.mazzo } }; return "Apro il ripasso ad alta voce: premi «Comincia» quando sei pronto.";
+    case "mappa": case "mappe": case "mappa_apri": case "mappa_piu": case "mappa_togli": { const r = await amb.mappe(d); if (r.apri) amb.apri = { mappa: r.apri, titolo: r.titolo }; return r.detto; }
+    case "amici": amb.apri = { amici: { fa: d.fa, p: d.p } }; return `Chiamo ${amb.scuola.amico || "Bit"}: vieni nella nostra chat!`;
     case "gesto": amb.apri = { gesto: d.gesto }; return amb.gesto(d.gesto);
     case "abiti_apri": amb.apri = { abiti: true }; return "Apro il guardaroba: vestimi tu!";
     case "abito": case "abiti_togli": return amb.abiti(d);

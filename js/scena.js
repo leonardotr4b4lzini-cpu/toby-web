@@ -13,6 +13,7 @@ export function setSceneMood(m) { mood = m; lastActive = performance.now(); }
 export function setSpeak(v) { speakLevel = v; }
 export function getMood() { return mood; }
 export function wakeUp() { lastActive = performance.now(); }
+export const colori = () => palette;
 export function reloadPalette() { palette = readPalette(); }
 
 function readPalette() {
