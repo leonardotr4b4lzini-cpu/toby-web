@@ -28,10 +28,11 @@ function hexA(hex, a) {
 }
 
 const stars = $("stars"), sctx = stars.getContext("2d");
+let giu = 0; export function allunga(px) { giu = px; sizeStars(); }   // la striscia in fondo che iOS non conta
 let SW = 0, SH = 0, starList = [], shapes = [], dust = [];
 function sizeStars() {
   const dpr = Math.min(2, devicePixelRatio || 1);
-  SW = innerWidth; SH = innerHeight;
+  SW = innerWidth; SH = innerHeight + giu;
   stars.width = SW * dpr; stars.height = SH * dpr;
   sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Saggio: stelle in 3D (x, y sul piano, z = distanza) che vengono lentamente verso di te

@@ -19,6 +19,7 @@ import { creaGuardaroba } from "./guardaroba.js";
 import { creaAscolta } from "./ascolta.js";
 import { creaAmici } from "./amiciui.js";
 import { daChiave } from "./scuola.js";
+import { striscia } from "./schermo.js";
 import { creaTocchi, DICO } from "./vivo.js";
 import { perVoce, scegliVoce } from "./voce.js";
 import { creaTemi } from "./temiui.js";
@@ -27,7 +28,7 @@ import { BASI } from "./temi.js";
 import { carteDelModello, fondate } from "./testofoto.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "7.1 telefono";
+const VERSIONE = "7.2 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -119,13 +120,17 @@ function showTab(pane) { TABS.forEach((t) => { const on = t.dataset.pane === pan
 TABS.forEach((t, i) => { t.onclick = () => showTab(t.dataset.pane); t.onkeydown = (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (d) { e.preventDefault(); const n = TABS[(i + d + TABS.length) % TABS.length]; showTab(n.dataset.pane); n.focus(); } }; });
 requestAnimationFrame(() => $("tabInk").classList.add("ready")); new ResizeObserver(moveInk).observe(document.querySelector(".tabs-panel .tabs"));
 
-// tastiera dell'iPhone: la pagina si accorcia invece di finire sotto
+// tastiera dell'iPhone: la pagina si accorcia invece di finire sotto. Schermo intero: vedi schermo.js
+let misure = () => "", rifaiSchermo = () => {};
 if (window.visualViewport) {
-  const vv = visualViewport, su = () => {
-    document.documentElement.style.setProperty("--vh", Math.round(vv.height) + "px"); document.body.style.top = Math.round(vv.offsetTop) + "px";
+  const vv = visualViewport, sonda = document.body.appendChild(document.createElement("div")), ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1, su = () => {
+    const st = getComputedStyle(sonda), manca = store.get("tobySchermo", "") === "no" ? 0 : striscia({ casa: daHome, ios, largo: innerWidth, alto: innerHeight, visibile: vv.height * vv.scale, schermo: [screen.width, screen.height], sotto: parseFloat(st.paddingBottom) || 0 }), R = document.documentElement.style, prima = R.getPropertyValue("--giu");
+    R.setProperty("--giu", manca + "px"); document.body.classList.toggle("ios-casa", daHome && ios && parseFloat(st.paddingTop) >= 40); if (prima !== manca + "px") scena.allunga(manca); if (manca && scrollY) scrollTo(0, 0);
+    misure = () => `Schermo ${screen.width}×${screen.height}, pagina ${innerWidth}×${innerHeight}, visibile ${Math.round(vv.height)}, lvh ${sonda.offsetHeight}, bordi ${st.paddingTop}/${st.paddingBottom}, aggiunti ${manca}px.`;
+    R.setProperty("--vh", Math.round(vv.height) + manca + "px"); document.body.style.top = Math.round(vv.offsetTop) + "px";
     document.body.classList.toggle("kb", !largo.matches && document.activeElement === $("input") && innerHeight - vv.height > 120 || !largo.matches && screen.height - vv.height > 320 && document.activeElement === $("input"));
   };
-  vv.addEventListener("resize", su); vv.addEventListener("scroll", su); $("input").addEventListener("focus", () => setTimeout(su, 60)); $("input").addEventListener("blur", () => setTimeout(su, 60)); su();
+  sonda.className = "sonda"; rifaiSchermo = su; addEventListener("resize", su); addEventListener("pageshow", su); document.addEventListener("visibilitychange", () => setTimeout(su, 300)); [300, 1500].forEach((t) => setTimeout(su, t)); vv.addEventListener("resize", su); vv.addEventListener("scroll", su); $("input").addEventListener("focus", () => setTimeout(su, 60)); $("input").addEventListener("blur", () => setTimeout(su, 60)); su();
 }
 
 // ---------------------------------------------------------------- avvisi, icone, testo sicuro
@@ -176,7 +181,8 @@ function addMessage(kind, text, label) {
   const corpo = el("div", "corpo"); if (kind === "bot") renderRich(corpo, text); else corpo.textContent = text; div.appendChild(corpo);
   $("log").insertBefore(div, $("thinking")); giu(giuPrima || kind === "user"); return div;
 }
-$("log").addEventListener("scroll", () => { if (vicinoFondo()) $("toBottom").classList.remove("show"); }, { passive: true });
+let inFondo = true; new ResizeObserver(() => { if (inFondo) $("log").scrollTop = $("log").scrollHeight; }).observe($("log"));   // se cambia lo spazio (menu, tastiera) resto sull'ultimo messaggio
+$("log").addEventListener("scroll", () => { inFondo = vicinoFondo(); if (vicinoFondo()) $("toBottom").classList.remove("show"); }, { passive: true });
 $("toBottom").onclick = () => $("log").scrollTo({ top: $("log").scrollHeight, behavior: reduced ? "auto" : "smooth" });
 
 // ---------------------------------------------------------------- attivita' e "sta facendo..."
@@ -436,6 +442,7 @@ const AIUTO = `Comandi:
 /ascolta              ti leggo le carte ad alta voce
 /mappe                le tue mappe per studiare
 /amici                la chat di Toby e del suo amico
+/schermo              se i pulsanti in basso si vedono male
 /web <cosa>           cerca su Wikipedia
 /foto                 legge il testo da una foto
 /temi                 i tuoi colori e il tuo sfondo
@@ -483,6 +490,7 @@ async function comando(text) {
     case "/giochi": partite.apri(low); break;
     case "/timer": foco.apri(); break;
     case "/temi": temi.apri(); break;
+    case "/schermo": store.set("tobySchermo", store.get("tobySchermo", "") === "no" ? "" : "no"); rifaiSchermo(); addMessage("bot", (store.get("tobySchermo", "") === "no" ? "Correzione dello schermo **spenta**. Riscrivi /schermo per riaccenderla.\n" : "Correzione dello schermo **accesa**. Riscrivi /schermo per spegnerla.\n") + misure(), "Toby"); break;
     case "/guardaroba": guardaroba.apri(); break;
     case "/sfida": partite.apri("lampo"); break;
     case "/ascolta": ascolta.carte(""); break;
