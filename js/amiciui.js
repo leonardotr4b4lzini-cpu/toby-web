@@ -10,7 +10,7 @@ import { faccina } from "./faccine.js";
 import { kv } from "./dati.js";
 
 const $ = (id) => document.getElementById(id), TIENI = 60;
-export function creaAmici({ el, bott, inline, memoria, attivita, premia, carte, situazione, abiti, colori, parla, chiediConferma }) {
+export function creaAmici({ el, bott, inline, memoria, attivita, premia, carte, situazione, abiti, colori, parla, chiediConferma, programma, avventura }) {
   const d = $("amiciDlg"), log = $("amiciLog"), fermo = matchMedia("(prefers-reduced-motion: reduce)").matches; let righe = [], giro = 0, chi = "", umore = "", finoUmore = 0, indovina = null, modello = null, quieto = 0, viste = [], anim = [], svelto = false, sbriga = null, caricata = false;
   const nome = () => A.nomeBuono(memoria.get("tobyAmico", A.NOME)) || A.NOME, io = (x) => (x === "toby" ? "Toby" : x === "bit" ? nome() : "Tu");
   const aspetta = (ms) => new Promise((ok) => { if (svelto) { setTimeout(ok, 30); return; } const t = setTimeout(fine, ms); function fine() { clearTimeout(t); sbriga = null; ok(); } sbriga = fine; });
@@ -81,7 +81,7 @@ export function creaAmici({ el, bott, inline, memoria, attivita, premia, carte, 
   // Ferma si vede subito, anche se il modello ci mette un attimo a smettere davvero.
   function smetti() { if (modello) modello.abort(); modello = null; giro++; chi = ""; for (const x of log.querySelectorAll(".scrive")) x.parentNode.remove(); $("amiciInvia").textContent = "Invia"; }
   function intesta() { $("amiciTitolo").textContent = "Toby e " + nome(); $("amiciTesto").placeholder = `Scrivi a Toby e ${nome()}…`; }
-  function tasti() { $("amiciFare").replaceChildren(...[["Programmate!", "programma"], ["Giocate a tris", "tris"], [`Io contro ${nome()}`, "tris_tu"], ["Ripassate", "ripasso"], ["Barzelletta", "barzelletta"], ["Indovinello", "indovinello"]].map(([t, fa]) => bott(t, () => fai({ fa }))), bott("Svuota", async () => { if (await chiediConferma("Svuoto questa chat?\nToby e il suo amico ricominciano da capo.", "Svuota")) { giro++; indovina = null; anim = []; righe = []; log.replaceChildren(); await ricorda(); } })); }
+  function tasti() { $("amiciFare").replaceChildren(bott("Programmo io", () => { d.close(); programma(); }, "primary"), bott("Avventura", () => { d.close(); avventura(); }), ...[["Programmate!", "programma"], ["Giocate a tris", "tris"], [`Io contro ${nome()}`, "tris_tu"], ["Ripassate", "ripasso"], ["Barzelletta", "barzelletta"], ["Indovinello", "indovinello"]].map(([t, fa]) => bott(t, () => fai({ fa }))), bott("Svuota", async () => { if (await chiediConferma("Svuoto questa chat?\nToby e il suo amico ricominciano da capo.", "Svuota")) { giro++; indovina = null; anim = []; righe = []; log.replaceChildren(); await ricorda(); } })); }
   async function apri(x) {
     if (d.open) return; if (!caricata) { const v = await kv.leggi("amici", []); righe = (Array.isArray(v) ? v : []).filter((r) => r && ["toby", "bit", "tu"].includes(r.chi) && (typeof r.testo === "string" || Object.hasOwn(P.PROGRAMMI, r.programma || ""))); caricata = true; }
     intesta(); tasti(); d.showModal(); log.replaceChildren(); anim = []; const mio = ++giro; for (const r of righe.slice(-24)) { if (r.programma) await programma({ ...r, v: { ...P.numeri(r.programma), ...r.v } }, mio, true); else if (r.chi === "tu") riga("tu").textContent = r.testo; else riga(r.chi, r.testo); } giu(); quieto = performance.now(); requestAnimationFrame(disegna); if (!d.open) return;

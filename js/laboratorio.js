@@ -1,0 +1,68 @@
+// =============================================================================
+//  PROGRAMMA CON BIT: la finestra dove scrivi le istruzioni e Bit disegna
+// =============================================================================
+//  Il linguaggio, le sfide e i controlli sono in tartaruga.js.
+// =============================================================================
+import * as T from "./tartaruga.js";
+import { faccina } from "./faccine.js";
+import { disegni } from "./dati.js";
+
+const $ = (id) => document.getElementById(id), PEZZI = [["avanti", "avanti 50"], ["destra", "destra 90"], ["sinistra", "sinistra 90"], ["ripeti", "ripeti 4\n  \nfine"], ["colore", "colore rosa"], ["cerchio", "cerchio 30"], ["penna su", "penna su"], ["penna giù", "penna giù"], ["nome = numero", "lato = 50"], ["impara", "impara stella\n  \nfine"]];
+const AIUTO = "**avanti 50** · **indietro 20**\n**destra 90** · **sinistra 45** (gradi)\n**ripeti 4** … **fine** (ripete quello in mezzo)\n**colore rosso** · **spessore 5** · **cerchio 30**\n**penna su** · **penna giù** · **centro**\n**lato = 50**, poi **avanti lato** o **lato = lato + 5**\n**impara stella** … **fine**, poi basta scrivere **stella**";
+export function creaLaboratorio({ el, bott, inline, toast, chiedi, prova, cestino, memoria, attivita, premia, condividi, colori, amico }) {
+  const d = $("labDlg"), foglio = $("labFoglio"), testo = $("labTesto"), fermo = matchMedia("(prefers-reduced-motion: reduce)").matches; let sfida = -1, fatto = null, t0 = 0, corre = false, umore = "", finoUmore = 0, parla = 0, fine = null, vecchio = "";
+  const prese = () => { try { const v = JSON.parse(memoria.get("tobySfide", "{}")); return v && typeof v === "object" ? v : {}; } catch { return {}; } }, quante = (i) => Math.min(2, Number(prese()[T.SFIDE[i].nome]) || 0);
+  function dice(x, u) { const b = $("labDice"); b.textContent = ""; inline(b, x); umore = u || ""; finoUmore = performance.now() + 2600; parla = performance.now() + Math.min(2400, 300 + x.length * 30); }
+
+  // ---- il disegno: le righe compaiono una alla volta, con Bit sulla punta
+  function vista(W, H, tratti) { const q = T.bordi(tratti) || { a: 0, b: 0, c: 0, d: 0 }, m = Math.max(130, Math.abs(q.a), Math.abs(q.b), Math.abs(q.c), Math.abs(q.d)) + 14; return Math.min(W, H) / 2 / m; }
+  function traccia(c, x, quanto, k) { c.beginPath(); if (x.r) c.arc(x.x, x.y, x.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * quanto); else { c.moveTo(x.x, x.y); c.lineTo(x.x + (x.a - x.x) * quanto, x.y + (x.b - x.y) * quanto); } c.lineWidth = Math.max(x.s, 1.4 / k); c.stroke(); }
+  function dipingi(c, W, H, tratti, n, ombra, sfondo) {
+    c.fillStyle = sfondo || "#10141d"; c.fillRect(0, 0, W, H); const tutto = [...tratti, ...(ombra || [])], k = vista(W, H, tutto); c.save(); c.translate(W / 2, H / 2); c.scale(k, k); c.lineCap = c.lineJoin = "round";
+    if (!sfondo || sfondo === "#10141d") { c.fillStyle = "rgba(255,255,255,.13)"; const L = Math.ceil(Math.max(W, H) / 2 / k / 20), g = L > 60 ? 0 : L; for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) c.fillRect(i * 20 - .6 / k, j * 20 - .6 / k, 1.2 / k, 1.2 / k); }
+    if (ombra) { c.strokeStyle = "rgba(255,209,102,.34)"; c.setLineDash([5, 6]); for (const x of T.visti(ombra)) traccia(c, { ...x, s: 2.5 }, 1, k); c.setLineDash([]); }
+    const q = Math.floor(n); for (let i = 0; i < Math.min(tratti.length, q + 1); i++) { const x = tratti[i]; if (!x.vuoto) { c.strokeStyle = x.colore; traccia(c, x, i < q ? 1 : n - q, k); } } c.restore(); return k;
+  }
+  function passo(t) {
+    if (!d.open) return; if (!fermo) requestAnimationFrame(passo); if (document.hidden) return; const q = Math.min(2, devicePixelRatio || 1), W = foglio.clientWidth, H = foglio.clientHeight; if (!W) return; if (foglio.width !== Math.round(W * q) || foglio.height !== Math.round(H * q)) { foglio.width = Math.round(W * q); foglio.height = Math.round(H * q); vecchio = ""; }
+    const v = fatto ? fatto.tratti : [], dura = Math.min(9, .5 + v.length * .22), n = !fatto ? 0 : fermo || !corre ? v.length : Math.min(v.length, (t - t0) / 1000 / dura * v.length), chiave = n + "|" + sfida + "|" + v.length + "|" + (fatto ? t0 : ""), c = foglio.getContext("2d");
+    if (chiave !== vecchio) { vecchio = chiave; c.setTransform(q, 0, 0, q, 0, 0); const om = sfida >= 0 ? T.esegui(T.SFIDE[sfida].soluzione).tratti : null, k = dipingi(c, W, H, v, n, om), x = v[Math.min(v.length - 1, Math.floor(n))], f = n - Math.floor(n), px = !x ? 0 : n >= v.length ? x.a : x.x + (x.a - x.x) * f, py = !x ? 0 : n >= v.length ? x.b : x.y + (x.b - x.y) * f, g = n >= v.length && fatto && fatto.fine ? fatto.fine.g : x ? x.g : 0; c.save(); c.translate(W / 2 + px * k, H / 2 + py * k); c.rotate(g * Math.PI / 180); c.fillStyle = "#a78bfa"; c.strokeStyle = "#10141d"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 8); c.lineTo(0, 4); c.lineTo(-8, 8); c.closePath(); c.fill(); c.stroke(); c.restore(); if (corre && n < v.length && x) { const r = testo.value.split("\n")[x.riga - 1]; if (r) $("labDice").textContent = `Riga ${x.riga}: ${r.trim()}`; } }
+    if (corre && n >= v.length) { corre = false; $("labVai").textContent = "Esegui"; if (fine) { const f = fine; fine = null; f(); } }
+    const b = $("labBit"); if (b.width !== 56 * q) { b.width = b.height = 56 * q; } const cb = b.getContext("2d"); cb.setTransform(q, 0, 0, q, 0, 0); cb.clearRect(0, 0, 56, 56); faccina(cb, "bit", 28, 33, 40, t, { parla: t < parla || corre, umore: t < finoUmore ? umore : "", guarda: .5 }, colori());
+  }
+  const ridisegna = () => { vecchio = ""; if (fermo) passo(performance.now()); };
+
+  function esegui() {
+    if (corre) { corre = false; fine = null; $("labVai").textContent = "Esegui"; dice("Fermo. Cambia quello che vuoi e riprova."); ridisegna(); return; } const r = T.esegui(testo.value); memoria.set("tobyProgramma", testo.value.slice(0, 4000)); fatto = r; t0 = performance.now(); corre = true; $("labVai").textContent = "Ferma"; mostra("");
+    fine = () => {
+      if (r.errore) { dice((r.riga ? `Riga ${r.riga}: ` : "") + (r.errore.endsWith("?") ? r.errore : r.errore + "."), ""); return; } if (!T.visti(r.tratti).length) { dice("Ho eseguito tutto, ma non ho disegnato niente: manca un «avanti» con la penna giù."); return; }
+      if (sfida < 0) { dice(!/ripeti/i.test(testo.value) ? "Fatto! Adesso prova ad aggiungere **ripeti**." : "Che bello! Salvalo, oppure cambia un numero e guarda cosa succede.", "festa"); return; }
+      const s = T.stelle(sfida, r), z = T.SFIDE[sfida]; if (!s) { dice("Non è ancora uguale al disegno tratteggiato. " + z.aiuto); return; } const prima = quante(sfida); if (s > prima) { memoria.set("tobySfide", JSON.stringify({ ...prese(), [z.nome]: s })); if (!prima) { premia("gioco"); attivita("Sfida di programmazione risolta: " + z.nome); } }
+      dice(s === 2 ? `**${z.nome}**: perfetto, due stelle! ★★` : `**${z.nome}**: giusto! ★ Per la seconda stella usa al massimo ${z.max} istruzioni (tu ${r.istruzioni}).`, "festa"); const p = T.SFIDE.findIndex((_, i) => i > sfida && !quante(i)); if (p >= 0) { const b = bott("Prossima sfida", () => apriSfida(p), "primary"); $("labDice").append(" ", b); }
+    };
+    ridisegna(); if (fermo) { corre = false; $("labVai").textContent = "Esegui"; const f = fine; fine = null; f(); }
+  }
+  function metti(x) { testo.value = x; fatto = null; corre = false; fine = null; $("labVai").textContent = "Esegui"; ridisegna(); }
+  function apriSfida(i) { sfida = i; metti(""); mostra(""); const z = T.SFIDE[i]; dice(`Sfida ${i + 1}, **${z.nome}**. ${z.chiede}`); intesta(); }
+  function libero() { sfida = -1; intesta(); ridisegna(); }
+  function intesta() { $("labTitolo").textContent = sfida >= 0 ? `Sfida: ${T.SFIDE[sfida].nome}` : "Programma con " + amico(); const v = sfida < 0 ? [] : [bott("Un aiuto", () => dice(T.SFIDE[sfida].aiuto)), bott("Mostra la soluzione", prova(async () => { if (testo.value.trim() && !await chiedi("Metto la soluzione al posto di quello che hai scritto?", "Mostra")) return; metti(T.SFIDE[sfida].soluzione); dice("Ecco come farei io. Premi **Esegui** e guarda."); })), bott("Esci dalla sfida", () => { libero(); dice("Foglio libero! Disegna quello che vuoi."); })]; $("labSfida").replaceChildren(...v); $("labSfida").hidden = !v.length; }
+
+  function mostra(quale) {
+    const p = $("labPannello"); p.hidden = !quale; $("labLavoro").hidden = !!quale; if (!quale) { ridisegna(); return; } const torna = bott("Torna al foglio", () => mostra(""), "primary");
+    if (quale === "sfide") { const g = el("div", "lab-lista"); T.SFIDE.forEach((z, i) => { const s = quante(i), b = bott("", () => apriSfida(i)); b.append(el("b", "", `${i + 1}. ${z.nome}`), el("span", "stelle", "★".repeat(s) + "☆".repeat(2 - s))); b.setAttribute("aria-label", `${z.nome}, ${s} stelle su 2`); g.appendChild(b); }); p.replaceChildren(el("p", "hint", "Rifai il disegno tratteggiato. Una stella se è uguale, due se usi poche istruzioni."), g, torna); }
+    else if (quale === "aiuto") { const b = el("div", "lab-aiuto"); AIUTO.split("\n").forEach((r) => { const x = el("p"); inline(x, r); b.appendChild(x); }); p.replaceChildren(b, torna); }
+    else disegni.tutte().then((v) => { const g = el("div", "lab-lista"); for (const x of [...v].reverse()) { const r = el("div", "riga"); r.append(bott(x.nome, () => { libero(); metti(x.testo); mostra(""); esegui(); }), cestino("Elimina " + x.nome, prova(async () => { if (!await chiedi(`Elimino il disegno «${x.nome}»? Non si può recuperare.`, "Elimina")) return; await disegni.togli(x.id); mostra("miei"); }))); g.appendChild(r); } const e = el("div", "lab-lista"); T.ESEMPI.forEach(([n, t]) => e.appendChild(bott(n, prova(async () => { if (testo.value.trim() && !T.ESEMPI.some((y) => y[1] === testo.value) && !await chiedi("Metto l'esempio al posto di quello che hai scritto?", "Metti")) return; libero(); metti(t); mostra(""); esegui(); })))); p.replaceChildren(el("h4", "titoletto", "I miei disegni"), v.length ? g : el("p", "hint", "Ancora nessuno. Scrivi un programma e premi Salva."), el("h4", "titoletto", "Esempi da copiare"), e, torna); }).catch((e) => toast("Non riesco a leggere i disegni: " + (e && e.message || e), 3200));
+    p.scrollTop = 0;
+  }
+  async function salva() {
+    const r = T.esegui(testo.value); if (r.errore || !T.visti(r.tratti).length) { toast(r.errore ? "Prima correggi: " + r.errore : "Non c'è ancora niente da salvare", 3200); return; } const box = el("div", "lab-nome"), i = el("input"); i.maxLength = 40; i.placeholder = "Come si chiama?"; i.setAttribute("aria-label", "Nome del disegno"); i.value = sfida >= 0 ? T.SFIDE[sfida].nome : "";
+    const fai = prova(async () => { const nome = i.value.replace(/\s+/g, " ").trim(); if (!nome) { i.focus(); return; } const v = await disegni.tutte(), gia = v.find((x) => x.nome.toLowerCase() === nome.toLowerCase()); if (gia) { if (!await chiedi(`Hai già «${gia.nome}». Lo sostituisco?`, "Sostituisci")) return; await disegni.cambia(gia.id, { testo: testo.value.slice(0, 4000) }); } else await disegni.aggiungi({ nome, testo: testo.value.slice(0, 4000) }); mostra(""); dice(`Salvato: **${nome}**.`, "festa"); attivita("Disegno salvato: " + nome); });
+    const foto = prova(async () => { const t = el("canvas"); t.width = t.height = 1200; dipingi(t.getContext("2d"), 1200, 1200, r.tratti, r.tratti.length, null, "#0d1119"); const b = await new Promise((ok, no) => t.toBlob((x) => (x ? ok(x) : no(new Error("immagine non riuscita"))), "image/png")); await condividi(new File([b], "disegno-toby.png", { type: "image/png" })); });
+    i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); fai(); } }; const g = el("div", "mappa-tasti"); g.append(bott("Salva in Toby", fai, "primary"), bott("Salva immagine", foto)); box.append(i, g, bott("Annulla", () => mostra(""))); mostra("aiuto"); $("labPannello").replaceChildren(el("h4", "titoletto", "Salva il disegno"), box); i.focus();
+  }
+  // I pezzi si mettono dove c'e' il cursore, su una riga nuova e con lo stesso rientro.
+  function pezzo(x) { const v = testo.value, a = testo.selectionStart ?? v.length, inizio = v.lastIndexOf("\n", a - 1) + 1, finoA = v.indexOf("\n", a) < 0 ? v.length : v.indexOf("\n", a), riga = v.slice(inizio, finoA), rientro = /^\s*/.exec(riga)[0] + (/^\s*(?:ripeti|impara)\b/i.test(riga) ? "  " : ""), vuota = !riga.trim(), y = x.split("\n").map((r) => (vuota ? /^\s*/.exec(riga)[0] : rientro) + r).join("\n"), da = vuota ? inizio : finoA; testo.value = v.slice(0, da) + (vuota ? "" : "\n") + y + v.slice(finoA); const k = da + (vuota ? 0 : 1) + y.length, dentro = x.includes("\n  \n") ? da + (vuota ? 0 : 1) + y.lastIndexOf("\n") : k; testo.setSelectionRange(dentro, dentro); if (document.activeElement === testo) testo.focus({ preventScroll: true }); }
+  $("labPezzi").replaceChildren(...PEZZI.map(([n, x]) => { const b = bott(n, () => pezzo(x)); b.onpointerdown = (e) => e.preventDefault(); return b; })); $("labVai").onclick = esegui; $("labSfide").onclick = () => mostra("sfide"); $("labMiei").onclick = () => mostra("miei"); $("labAiuto").onclick = () => mostra("aiuto"); $("labSalva").onclick = prova(salva); $("labClose").onclick = () => d.close();
+  d.addEventListener("close", () => { corre = false; fine = null; memoria.set("tobyProgramma", testo.value.slice(0, 4000)); });
+  return { apri(x) { if (d.open) return; d.showModal(); $("labVai").textContent = "Esegui"; mostra(""); if (x) { libero(); metti(x); } else if (!testo.value) metti(memoria.get("tobyProgramma", "") || "ripeti 4\n  avanti 80\n  destra 90\nfine"); intesta(); fatto = null; ridisegna(); requestAnimationFrame(passo); if (x) esegui(); else if (sfida < 0) dice("Tu scrivi le istruzioni, io disegno. Premi **Esegui**!"); } };
+}

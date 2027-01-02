@@ -194,6 +194,8 @@
           <button type="button" data-cmd="/temi">Temi</button>
           <button type="button" data-cmd="/guardaroba">Vestiti</button>
           <button type="button" data-cmd="/amici">Toby e Bit</button>
+          <button type="button" data-cmd="/programma">Programma</button>
+          <button type="button" data-cmd="/avventura">Avventura</button>
           <button type="button" data-cmd="/mappe">Mappe</button>
           <button type="button" data-text="Mostrami i file">File</button>
           <button type="button" data-cmd="/memoria clear">Nuova chat</button>
@@ -239,6 +241,24 @@
   <div id="amiciLog" role="log" aria-label="Chat di Toby e del suo amico" tabindex="0"></div>
   <div id="amiciFare"></div>
   <form id="amiciForm"><input id="amiciTesto" type="text" maxlength="400" aria-label="Scrivi nella loro chat" autocomplete="off" enterkeyhint="send"><button type="button" id="amiciSalta" hidden>Veloce</button><button class="primary" id="amiciInvia" type="submit">Invia</button></form>
+</dialog>
+<dialog id="labDlg" class="alta" aria-labelledby="labTitolo">
+  <h3 id="labTitolo">Programma con Bit</h3><button class="xclose" id="labClose" type="button" aria-label="Chiudi">✕</button>
+  <div id="labLavoro">
+    <canvas id="labFoglio" role="img" aria-label="Il disegno del tuo programma"></canvas>
+    <div id="labBitRiga"><canvas id="labBit" aria-hidden="true"></canvas><div id="labDice" role="status"></div></div>
+    <div id="labSfida" hidden></div>
+    <textarea id="labTesto" rows="5" maxlength="4000" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Le tue istruzioni, una per riga" placeholder="avanti 50&#10;destra 90"></textarea>
+    <div id="labPezzi" role="group" aria-label="Aggiungi un'istruzione"></div>
+  </div>
+  <div id="labPannello" hidden></div>
+  <div id="labTasti"><button type="button" class="primary" id="labVai">Esegui</button><button type="button" id="labSfide">Sfide</button><button type="button" id="labMiei">Disegni</button><button type="button" id="labSalva">Salva</button><button type="button" id="labAiuto" aria-label="Le istruzioni">?</button></div>
+</dialog>
+<dialog id="avvDlg" class="alta" aria-labelledby="avvTitolo">
+  <h3 id="avvTitolo">La notte senza luci</h3><button class="xclose" id="avvClose" type="button" aria-label="Chiudi">✕</button>
+  <canvas id="avvFoglio" aria-hidden="true"></canvas>
+  <div id="avvCorpo" aria-live="polite"></div>
+  <div id="avvPiede"><span id="avvCose"></span><button type="button" id="avvDaCapo">Da capo</button></div>
 </dialog>
 <dialog id="voceDlg" aria-labelledby="voceTitolo">
   <h3 id="voceTitolo">Ad alta voce</h3><button class="xclose" id="voceClose" type="button" aria-label="Chiudi">✕</button>

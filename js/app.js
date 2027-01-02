@@ -18,6 +18,8 @@ import { creaPartite } from "./partite.js";
 import { creaGuardaroba } from "./guardaroba.js";
 import { creaAscolta } from "./ascolta.js";
 import { creaAmici } from "./amiciui.js";
+import { creaLaboratorio } from "./laboratorio.js";
+import { creaAvventura } from "./avventuraui.js";
 import { daChiave } from "./scuola.js";
 import { striscia } from "./schermo.js";
 import { creaTocchi, DICO } from "./vivo.js";
@@ -28,7 +30,7 @@ import { BASI } from "./temi.js";
 import { carteDelModello, fondate } from "./testofoto.js";
 const { coreSpin, core3D, reduced, coreWave, bump } = scena;
 
-const VERSIONE = "7.2 telefono";
+const VERSIONE = "7.3 telefono";
 const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* memoria privata */ } } };
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -237,7 +239,11 @@ ${storia}
 Rispondi come ${io}.` }], creativo: true, max: 120, segnale, pezzo: (t) => { pezzo(t); return true; } }); return r.testo; }
   finally { setBusy(false); ripassa(); }
 }
-const amici = creaAmici({ el, bott, inline, memoria: store, attivita: activity, premia: livelli.premia, carte: studio.carte, abiti: guardaroba.addosso, colori: scena.colori, parla: parlaAmico, chiediConferma: chiedi,
+const provaOra = (fn) => async (e) => { try { await fn(e); } catch (x) { toast("Non riuscito: " + (x && x.message || x), 3600); } };
+const cestinoOra = (nome, fn) => { const b = bott("", fn, "via"); b.setAttribute("aria-label", nome); b.appendChild(svgIcon("i-trash")); return b; };
+const laboratorio = creaLaboratorio({ el, bott, inline, toast, chiedi, prova: provaOra, cestino: cestinoOra, memoria: store, attivita: activity, premia: livelli.premia, condividi: (f) => condividi(f.name, f, f.type), colori: scena.colori, amico: () => amici.nome() });
+const avventura = creaAvventura({ el, bott, chiedi, prova: provaOra, attivita: activity, premia: livelli.premia, colori: scena.colori, abiti: guardaroba.addosso, amico: () => amici.nome(), premio: () => guardaroba.premio("avventura") });
+const amici = creaAmici({ el, bott, inline, memoria: store, attivita: activity, premia: livelli.premia, carte: studio.carte, abiti: guardaroba.addosso, colori: scena.colori, parla: parlaAmico, chiediConferma: chiedi, programma: () => laboratorio.apri(), avventura: () => avventura.apri(),
   situazione: () => { const s = studio.perGiro().scuola.scadenze[0], oggi = new Date(), g = s && daChiave(s.data), n = g ? C.giorniTra(oggi, g) : 99; return { ora: oggi.getHours(), nome: store.get("tobyNome", ""), fila: livelli.fila(), ...(n <= 2 ? { scadenza: { testo: s.testo, quando: n <= 0 ? "oggi" : n === 1 ? "domani" : "dopodomani" } } : {}) }; } });
 const temi = creaTemi({ el, bott, toast, chiedi, attivita: activity, memoria: store, scena, rivesti: (base) => applyTheme(base, true) });
 function temaDaFrase(d) {
@@ -329,7 +335,7 @@ function disegnaAbilita() {
   const voci = "speechSynthesis" in window && speechSynthesis.getVoices().some((v) => /^it/i.test(v.lang));
   const A = [
     ["Concentrazione e giochi", "pronta", "Senza modello: «studio storia per 25 minuti», «quanto ho studiato questa settimana?», «giochiamo», «impiccato», «sfida lampo in storia»."],
-    ["Ricerca sul web", "serve internet", "Solo quando lo chiedi: «cerca sul web Garibaldi». Legge Wikipedia e prepara il link per Google. Parte solo la frase da cercare."], ["Testo dalle foto", "pronta", "Legge una pagina stampata dentro il telefono e ne fa un file o le carte per ripassare."], ["Temi tuoi", "pronta", "«crea un tema»: colori, sfondo e velocità scelti da te."], ["Guardaroba", "pronta", "«mettiti il berretto», «apri il guardaroba»: cappelli, occhiali e altro per l'Amico, da sbloccare con i livelli."], ["L'amico di Toby", "pronta", "«chiama Bit», «programma un albero con Bit», «giocate a tris»: scrivono programmi veri, giocano e ripassano le tue carte. Per chiacchierare con loro serve un modello."], ["Mappe per studiare", "pronta", "«mappa: Rivoluzione francese: cause (fame, tasse), fasi, protagonisti»: rami da aprire con un tocco, immagine da salvare e carte per ripassare."], ["Toby vivo", "pronta", "Con il tema Amico: accarezzami, fammi il solletico con tanti tocchi, oppure scrivi «balla». Dopo le 22 mi viene sonno."],
+    ["Ricerca sul web", "serve internet", "Solo quando lo chiedi: «cerca sul web Garibaldi». Legge Wikipedia e prepara il link per Google. Parte solo la frase da cercare."], ["Testo dalle foto", "pronta", "Legge una pagina stampata dentro il telefono e ne fa un file o le carte per ripassare."], ["Temi tuoi", "pronta", "«crea un tema»: colori, sfondo e velocità scelti da te."], ["Guardaroba", "pronta", "«mettiti il berretto», «apri il guardaroba»: cappelli, occhiali e altro per l'Amico, da sbloccare con i livelli."], ["L'amico di Toby", "pronta", "«chiama Bit», «programma un albero con Bit», «giocate a tris»: scrivono programmi veri, giocano e ripassano le tue carte. Per chiacchierare con loro serve un modello."], ["Programma con Bit", "pronta", "«voglio programmare», oppure direttamente «avanti 50, gira 90, ripeti 4»: istruzioni in italiano, 11 sfide, disegni da salvare come immagine."], ["Avventura", "pronta", "«avventura»: una storia a scelte con enigmi, 5 finali e un cappello da sbloccare."], ["Mappe per studiare", "pronta", "«mappa: Rivoluzione francese: cause (fame, tasse), fasi, protagonisti»: rami da aprire con un tocco, immagine da salvare e carte per ripassare."], ["Toby vivo", "pronta", "Con il tema Amico: accarezzami, fammi il solletico con tanti tocchi, oppure scrivi «balla». Dopo le 22 mi viene sonno."],
     ["Conti, date e ricordi", "pronta", "Subito e senza modello: «quanto fa 347×29», «quanti giorni mancano a Natale», «ricordati che…»."], ["Scadenze, voti e interrogazioni", "pronta", "Senza modello: «verifica di storia giovedì», «7 in mate», «che voto mi serve per avere 8 in mate?», «interrogami in storia»."], ["Orario, zaino e liste", "pronta", "Senza modello: «lunedì ho mate, storia e arte», «che ore ho domani?», «cosa metto nello zaino?», «aggiungi latte alla spesa»."], ["File", "pronta", "Crea, legge, cerca e aggiunge testo. I file restano nel telefono."],
     ["Scrivere e chiacchierare", motore.attivo ? "accesa" : "serve un modello", "Con il modello che gira nel telefono.", !!modelli.length && !modelli.some((m) => m.presente)], ["Programmi", "pronta", "Esegue JavaScript in una gabbia: niente internet, massimo 5 secondi, sempre con la tua conferma."],
     ["Voce", voci ? "pronta" : "senza voce italiana", "Legge le risposte, le carte («ripasso ad alta voce in storia») e i file con le voci dell'iPhone. Per dettare usa il microfono della tastiera.", !voci],
@@ -403,7 +409,7 @@ async function send(text) {
     if (r.apri && "interroga" in r.apri) setTimeout(() => { if (!busy) studio.interroga(r.apri.interroga); }, reduced ? 0 : 700);
     if (r.apri && r.apri.foco) apriDopo = setTimeout(() => { if (!busy && !$("input").value) foco.apri(); }, reduced ? 0 : 1100);
     if (r.apri && (r.apri.temi || r.apri.foto || r.apri.abiti)) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) { if (r.apri.foto) foto.apri(); else if (r.apri.abiti) guardaroba.apri(); else temi.apri(true); } }, reduced ? 0 : 600);
-    if (r.apri && (r.apri.mappa || r.apri.amici)) apriDopo = setTimeout(() => { if (busy || $("input").value || document.querySelector("dialog[open]")) return; if (r.apri.mappa) studio.mappe.vai(r.apri.mappa, r.apri.titolo); else amici.apri(r.apri.amici); }, reduced ? 0 : 700);
+    if (r.apri && (r.apri.mappa || r.apri.amici || r.apri.programma || r.apri.avventura)) apriDopo = setTimeout(() => { if (busy || $("input").value || document.querySelector("dialog[open]")) return; if (r.apri.mappa) studio.mappe.vai(r.apri.mappa, r.apri.titolo); else if (r.apri.programma) laboratorio.apri(r.apri.programma.trim()); else if (r.apri.avventura) avventura.apri(); else amici.apri(r.apri.amici); }, reduced ? 0 : 700);
     if (r.apri && r.apri.voce) apriDopo = setTimeout(async () => { if (busy || $("input").value || document.querySelector("dialog[open]")) return; const { file: f, mazzo } = r.apri.voce; if (f) ascolta.testo((await file.leggi(f)) ?? "", f); else ascolta.carte(mazzo); }, reduced ? 0 : 600);
     if (r.apri && "gioco" in r.apri) apriDopo = setTimeout(() => { if (!busy && !$("input").value && !document.querySelector("dialog[open]")) partite.apri(r.apri.gioco, r.apri.mazzo || undefined); }, reduced ? 0 : 600);
   } catch (e) {
@@ -442,6 +448,8 @@ const AIUTO = `Comandi:
 /ascolta              ti leggo le carte ad alta voce
 /mappe                le tue mappe per studiare
 /amici                la chat di Toby e del suo amico
+/programma            scrivi istruzioni e Bit disegna
+/avventura            la storia di Toby e Bit, a scelte
 /schermo              se i pulsanti in basso si vedono male
 /web <cosa>           cerca su Wikipedia
 /foto                 legge il testo da una foto
@@ -458,7 +466,8 @@ Senza comandi: «quanto fa 20% di 350», «crea il file spesa.txt con dentro: la
 «cerca sul web Giuseppe Garibaldi», «leggi una foto», «crea un tema»,
 «sfida lampo in storia», «mettiti il berretto»,
 «ripasso ad alta voce in storia», «balla»,
-«mappa: Roma: re, repubblica, impero», «chiama Bit»`;
+«mappa: Roma: re, repubblica, impero», «chiama Bit»,
+«avanti 50, gira 90, ripeti 4», «avventura»`;
 async function comando(text) {
   if (busy) { toast("Aspetta che finisca la risposta"); return; }
   const [c, ...resto] = text.trim().split(/\s+/), arg = resto.join(" ").trim(), low = arg.toLowerCase(), sys = (t) => { if (!largo.matches) vista("chat"); return addMessage("sys", t); }; activity("comando " + text, "cmd");
@@ -495,6 +504,8 @@ async function comando(text) {
     case "/sfida": partite.apri("lampo"); break;
     case "/ascolta": ascolta.carte(""); break;
     case "/amici": amici.apri(); break;
+    case "/programma": laboratorio.apri(); break;
+    case "/avventura": avventura.apri(); break;
     case "/mappe": studio.mappe.vai("elenco"); break;
     case "/foto": foto.apri(); break;
     case "/web": if (arg) await send("cerca sul web " + arg); else { vista("chat"); $("input").value = "cerca sul web "; autoGrow(); $("input").focus(); } break;
