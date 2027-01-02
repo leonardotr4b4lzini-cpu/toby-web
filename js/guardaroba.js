@@ -19,6 +19,6 @@ export function creaGuardaroba({ el, bott, memoria, scena, livello, temaAmico })
     if (x.tipo === "abiti_togli") { const o = addosso(); if (x.posto ? !o[x.posto] : !Object.values(o).some(Boolean)) return "Non ho niente da togliere."; metti(x.posto ? { [x.posto]: "" } : A.NUDO); return "Tolto."; }
     const a = A.ABITI[x.abito]; if (a.liv > livello()) return `**${a.nome}** si sblocca al livello ${a.liv}. Adesso sono al livello ${livello()}.`; metti({ [a.posto]: x.abito }); return `Messo: **${a.nome}**. Come sto?${nota()}`;
   }
-  $("abitiClose").onclick = () => d.close(); d.addEventListener("close", () => scena.setSpecchio(null)); $("abitiFaccia").addEventListener("click", () => scena.react("love"));
+  $("abitiClose").onclick = () => d.close(); d.addEventListener("close", () => scena.setSpecchio(null));
   return { applica, frase, apri() { if (d.open) return; disegna(); d.showModal(); d.scrollTop = 0; scena.setSpecchio($("abitiFaccia")); } };
 }

@@ -48,6 +48,9 @@ async function diretto(d, amb) {
       if (!v.length) return `Su Wikipedia non trovo niente per «${d.cerca}».\n${altro}`;
       const voce = (x) => `[${x.titolo.replace(/[[\]*]/g, "")}](${x.url})`; return `**${v[0].titolo}**\n${v[0].testo}\n\nFonte: Wikipedia, ${voce(v[0])}.` + (v.length > 1 ? `\nAltre voci: ${v.slice(1).map(voce).join(", ")}.` : "") + "\n" + altro;
     }
+    case "voce": if (d.manca) return `Non trovo il file «${d.manca}».`; if (d.file) { amb.apri = { voce: { file: d.file } }; return `Ti leggo **${d.file}**.`; }
+      { const M = amb.scuola.mazzi || []; if (!M.length) return "Per il ripasso ad alta voce mi servono le tue carte. Scrivile nella sezione Studio, oppure fotografa una pagina e premi «Fai le carte»."; if (d.mazzo && !M.includes(d.mazzo)) return `Non ho carte di «${d.mazzo}». Ho: ${M.join(", ")}.`; } amb.apri = { voce: { mazzo: d.mazzo } }; return "Apro il ripasso ad alta voce: premi «Comincia» quando sei pronto.";
+    case "gesto": amb.apri = { gesto: d.gesto }; return amb.gesto(d.gesto);
     case "abiti_apri": amb.apri = { abiti: true }; return "Apro il guardaroba: vestimi tu!";
     case "abito": case "abiti_togli": return amb.abiti(d);
     case "tema": return amb.tema(d);

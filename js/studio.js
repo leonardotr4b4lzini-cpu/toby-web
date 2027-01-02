@@ -12,7 +12,7 @@ import { creaPannelli } from "./pannelli.js";
 const $ = (id) => document.getElementById(id);
 const SCHEDE = ["stScadenze", "stVoti", "stCarte", "stOrario", "stListe"];
 
-export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, attivita, memoria, premia, sfida }) {
+export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, attivita, memoria, premia, sfida, ascolta }) {
   let avviso = null; const toast = (t, ms) => { if (avviso) avviso.remove(); avviso = avvisa(t, ms); };   // uno alla volta
   const dati = { scadenze: [], voti: [], carte: [], obiettivi: {} }; let esame = null, giornoVisto = "", coperto = false;
   const materie = () => [...new Set(dati.voti.map((v) => v.materia))], mazzi = () => [...new Set(dati.carte.map((c) => c.mazzo))].sort((a, b) => a.localeCompare(b, "it"));
@@ -77,11 +77,11 @@ export function creaStudio({ el, bott, svgIcon, toast: avvisa, chiedi, vista, at
     $("esame").hidden = true; $("carteCasa").hidden = false; const oggi = new Date(), pronte = S.daRipassare(dati.carte, oggi).length, box = $("carteLista"), M = mazzi();
     $("mazzi").replaceChildren(...M.map((m) => { const o = el("option"); o.value = S.maiuscola(m); return o; }));
     if (!M.length) { box.replaceChildren(vuoto("Ancora nessuna domanda. Scrivine qualcuna qui sotto e Toby ti interroga: quelle che sbagli tornano prima, quelle che sai tornano dopo qualche giorno.")); return; }
-    const via = bott(pronte ? `Interrogami (${pronte})` : "Ripassa lo stesso", () => interroga(null), "primary"); via.id = "interrogaTutto"; const capo = el("div", "due-bottoni"); capo.append(via, bott("Sfida lampo", () => sfida()));
+    const via = bott(pronte ? `Interrogami (${pronte})` : "Ripassa lo stesso", () => interroga(null), "primary"); via.id = "interrogaTutto"; const capo = el("div", "due-bottoni"); capo.append(via, bott("Sfida lampo", () => sfida()), bott("Ripasso ad alta voce", () => ascolta(""), "tutto"));
     box.replaceChildren(el("p", "totale", pronte ? (pronte === 1 ? "1 carta da ripassare oggi" : `${pronte} carte da ripassare oggi`) : "Per oggi hai ripassato tutto."), capo, ...M.map((m) => {
       const v = dati.carte.filter((c) => c.mazzo === m), n = S.daRipassare(v, oggi).length, d = el("details", "blocco mazzo"), s = el("summary"), u = el("ul", "righe"); s.append(el("b", "", S.maiuscola(m)), el("small", "", `${v.length === 1 ? "1 carta" : v.length + " carte"}${n ? ` · ${n} per oggi` : ""}`));
       u.append(...v.map((c) => { const li = el("li", "riga"), t = el("div", "testo"); t.append(el("b", "", c.domanda), el("small", "", c.risposta)); li.append(t, cestino("Togli la carta " + c.domanda, prova(async () => { if (await chiedi(`Tolgo questa carta?\n«${c.domanda}»`, "Togli")) { await carte.togli(c.id); await ricarica(); } }))); return li; }));
-      d.append(s, bott("Interrogami in " + m, () => interroga(m)), u); return d;
+      d.append(s, bott("Interrogami in " + m, () => interroga(m)), bott("Ad alta voce", () => ascolta(m)), u); return d;
     }));
   }
   $("cartaForm").addEventListener("submit", prova(async (e) => {

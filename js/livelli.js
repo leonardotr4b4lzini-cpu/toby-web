@@ -28,7 +28,7 @@ export function creaLivelli({ el, bott, toast, vista, attivita, memoria, scena, 
     try {
       let salito = 0; await inFila(async () => { let x = K.sana(await kv.leggi("crescita", K.VUOTA)); for (const e of eventi) { const r = K.premia(x, e, new Date()); x = r.stato; salito = r.salito || salito; } await kv.scrivi("crescita", x); s = x; });
       disegna(); if (!salito) return; guardaroba().applica(); const vestiti = nuoviAl(salito).map((k) => ABITI[k].nome.toLowerCase());
-      const l = K.LIVELLI[salito - 1]; attivita(`Livello ${salito}: ${l.nome}`); for (let i = 0; i < 3; i++) setTimeout(() => scena.coreWave(i % 2 ? "acc2" : "acc3"), i * 260); if (document.body.dataset.theme === "amico") scena.react("wow");
+      const l = K.LIVELLI[salito - 1]; attivita(`Livello ${salito}: ${l.nome}`); for (let i = 0; i < 3; i++) setTimeout(() => scena.coreWave(i % 2 ? "acc2" : "acc3"), i * 260); if (document.body.dataset.theme === "amico") scena.react("balla");
       const t = toast(`Livello ${salito}: ${l.nome}!${vestiti.length ? ` Nel guardaroba: ${vestiti.join(", ")}.` : ""} `, 8000, bott("Provalo", () => { t.remove(); if (l.effetto) scegli("effetto", l.effetto); if (l.colore) scegli("colore", l.colore); $("cresci").open = true; vista("nucleo"); }));
     } catch (e) { attivita("Punti non salvati: " + (e && e.message || e), "bad"); }
   }

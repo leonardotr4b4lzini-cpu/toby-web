@@ -222,6 +222,11 @@
   <h3 id="giocoTitolo">Giochi</h3><button class="xclose" id="giocoClose" type="button" aria-label="Chiudi">✕</button>
   <div id="giocoCorpo" tabindex="-1"></div>
 </dialog>
+<dialog id="voceDlg" aria-labelledby="voceTitolo">
+  <h3 id="voceTitolo">Ad alta voce</h3><button class="xclose" id="voceClose" type="button" aria-label="Chiudi">✕</button>
+  <canvas id="voceFaccia" aria-hidden="true"></canvas>
+  <div id="voceCorpo"></div>
+</dialog>
 <dialog id="abitiDlg" aria-labelledby="abitiTitolo">
   <h3 id="abitiTitolo">Guardaroba</h3><button class="xclose" id="abitiClose" type="button" aria-label="Chiudi">✕</button>
   <canvas id="abitiFaccia" role="img" aria-label="La faccia di Toby con i vestiti scelti"></canvas>
@@ -249,7 +254,7 @@
   <input id="fileName" maxlength="100" placeholder="Nome, es. spesa.txt" aria-label="Nome del file" autocapitalize="off" autocomplete="off">
   <textarea id="fileText" aria-label="Contenuto del file" rows="12"></textarea>
   <p id="fileReason" role="status"></p>
-  <div class="row"><button id="fileDel" type="button" class="danger">Elimina</button><button id="fileShare" type="button">Condividi</button><button class="primary" id="fileSave" type="button">Salva</button></div>
+  <div class="row"><button id="fileDel" type="button" class="danger">Elimina</button><button id="fileVoce" type="button">Ascolta</button><button id="fileShare" type="button">Condividi</button><button class="primary" id="fileSave" type="button">Salva</button></div>
 </dialog>
 <dialog id="inizio" aria-labelledby="inizioTitle">
   <button class="xclose" id="inizioClose" type="button" aria-label="Chiudi">✕</button>

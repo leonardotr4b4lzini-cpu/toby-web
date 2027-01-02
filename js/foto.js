@@ -8,7 +8,7 @@ import { suTela, apriFoto } from "./immagini.js";
 import { giudizio, pulisciPagina, riordina } from "./testofoto.js";
 
 const $ = (id) => document.getElementById(id), LATO = 2400, MAX_TESTO = 20000;
-export function creaFoto({ el, bott, toast, attivita, riposo, generaCarte, salvaCarte, salvaFile, chiediA, mazzi }) {
+export function creaFoto({ el, bott, toast, attivita, riposo, generaCarte, salvaCarte, salvaFile, chiediA, mazzi, ascolta }) {
   const d = $("fotoDlg"), corpo = $("fotoCorpo"); let img = null, gira = 0, lettore = null, turno = 0, ferma = null;
   const dire = (t, cls) => { const p = el("p", cls || "hint", t); p.setAttribute("role", "status"); return p; }, riga = (...b) => { const r = el("div", "row"); r.append(...b); return r; };
   const spegni = async () => { const l = lettore; lettore = null; if (l) try { await l.terminate(); } catch { /* gia' spento */ } };
@@ -39,7 +39,7 @@ export function creaFoto({ el, bott, toast, attivita, riposo, generaCarte, salva
     $("fotoTitolo").textContent = "Ecco il testo"; const a = el("textarea"), fuori = dire(""); a.rows = 11; a.value = testo; a.setAttribute("aria-label", "Testo letto dalla foto"); const vuoto = () => { if (a.value.trim()) return false; fuori.textContent = "Il testo è vuoto."; return true; };
     const salva = async () => { if (vuoto()) return ""; try { const n = await salvaFile(a.value.trim()); toast("Salvato: " + n); return n; } catch (e) { fuori.textContent = "Non salvato: " + (e && e.message || e); return ""; } };
     corpo.replaceChildren(dire({ bene: "Ricontrollalo: qualche lettera può essere sbagliata.", cosi: "Ho qualche dubbio: ricontrolla bene, soprattutto numeri e nomi.", male: "Si leggeva male, quindi ci saranno diversi errori. Una foto più nitida aiuta." }[g], g === "bene" ? "hint" : "errore"), a,
-      riga(bott("Fai le carte", () => { if (!vuoto()) carte(a.value.trim()); }, "primary"), bott("Salva come file", async (e) => { const b = e.currentTarget; b.disabled = true; const n = await salva(); b.disabled = false; if (n) fuori.textContent = "Salvato in File: " + n; }), bott("Chiedi a Toby", async () => { const n = await salva(); if (n) { d.close(); chiediA(`Riassumi il file ${n}`); } })), fuori, riga(scegli("Un'altra foto")));
+      riga(bott("Fai le carte", () => { if (!vuoto()) carte(a.value.trim()); }, "primary"), bott("Salva come file", async (e) => { const b = e.currentTarget; b.disabled = true; const n = await salva(); b.disabled = false; if (n) fuori.textContent = "Salvato in File: " + n; }), bott("Chiedi a Toby", async () => { const n = await salva(); if (n) { d.close(); chiediA(`Riassumi il file ${n}`); } }), bott("Ascolta", () => { if (!vuoto()) ascolta(a.value.trim(), "Dalla foto", true); })), fuori, riga(scegli("Un'altra foto")));
   }
   async function carte(testo) {
     const mio = ++turno, stato = dire("Il modello prepara le domande…"), vivo = el("pre", "foto-vivo"); ferma = new AbortController(); const f = ferma; $("fotoTitolo").textContent = "Preparo le carte"; corpo.replaceChildren(stato, vivo, riga(bott("Ferma", () => f.abort()))); let v = [], errore = "";

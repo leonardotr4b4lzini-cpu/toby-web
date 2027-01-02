@@ -11,7 +11,10 @@ const $ = (id) => document.getElementById(id);
 export function creaPartite({ el, bott, attivita, premia, scena, carte, ripassa, vaiCarte }) {
   const d = $("gioco"), corpo = $("giocoCorpo"); let rec = G.sani(null), tasto = null, tempo = 0, giro = 0; const viste = [];
   const titolo = (s) => { $("giocoTitolo").textContent = s; }, dire = (t, cls) => { const p = el("p", "gioco-dire" + (cls ? " " + cls : ""), t); p.setAttribute("role", "status"); return p; };
-  function pulisci() { clearInterval(tempo); tasto = null; giro++; }
+  let ballo = null;
+  function pulisci() { clearInterval(tempo); tasto = null; giro++; if (ballo) { ballo = null; scena.setSpecchio(null); } }
+  // record battuto: la faccia di Toby compare qui e balla
+  function festa(si) { if (!si) return []; ballo = el("canvas", "ballo"); ballo.setAttribute("role", "img"); ballo.setAttribute("aria-label", "Toby balla per il tuo record"); const b = ballo; requestAnimationFrame(() => { if (ballo !== b || !b.isConnected) return; scena.setSpecchio(b); scena.react("balla"); }); return [b]; }
   async function segna(gioco, valore, mazzo) { let n = false; try { await inFila(async () => { const r = G.segna(await kv.leggi("record", {}), gioco, valore, mazzo); await kv.scrivi("record", r.record); rec = r.record; n = r.nuovo; }); } catch (e) { attivita("Record non salvato: " + (e && e.message || e), "bad"); } premia(gioco === "lampo" && valore >= 3 ? "sfida" : "gioco"); if (n) scena.coreWave("acc3"); return n; }
   const finali = (gioco, mazzo) => { const r = el("div", "row"); r.append(bott("Altri giochi", menu), bott("Ancora", () => apri(gioco, mazzo), "primary")); return r; };
   const numeri = (fn) => { const t = el("div", "tastiera"); ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].forEach((k) => { const b = bott(k, () => fn(k), k === "OK" ? "primary" : ""); if (k === "⌫") b.setAttribute("aria-label", "Cancella"); t.appendChild(b); }); return t; };
@@ -33,7 +36,7 @@ export function creaPartite({ el, bott, attivita, premia, scena, carte, ripassa,
     async function premi(l) {
       if (finita) return; s = G.provaLettera(s, l); finita = G.vinta(s) || G.persa(s); disegna(); if (!finita) return;
       const ok = G.vinta(s), n = await segna("impiccato", ok); if (mio !== giro) return; lett.hidden = true;
-      sotto.replaceChildren(dire(ok ? (n && rec.parole > 1 ? `Bravo! Nuovo record: ${rec.parole} parole di fila.` : rec.fila > 1 ? `Bravo! ${rec.fila} parole di fila.` : "Bravo, l'hai trovata!") : `Batteria scarica. Era «${s.parola.toLowerCase()}».`, ok ? "ok" : "ko"), finali("impiccato"));
+      sotto.replaceChildren(...festa(ok && n && rec.parole > 1), dire(ok ? (n && rec.parole > 1 ? `Bravo! Nuovo record: ${rec.parole} parole di fila.` : rec.fila > 1 ? `Bravo! ${rec.fila} parole di fila.` : "Bravo, l'hai trovata!") : `Batteria scarica. Era «${s.parola.toLowerCase()}».`, ok ? "ok" : "ko"), finali("impiccato"));
     }
     tasto = (k) => { if (/^\p{L}$/u.test(k)) premi(k); }; disegna();
   }
@@ -45,7 +48,7 @@ export function creaPartite({ el, bott, attivita, premia, scena, carte, ripassa,
       if (finita) return; if (k === "⌫") scritto = scritto.slice(0, -1); else if (k !== "OK") scritto = (scritto + k).replace(/^0+/, "").slice(0, 3);
       else if (scritto) {
         const n = +scritto; s = G.provaNumero(s, n); scritto = ""; if (s.esito !== "giusto") { msg.replaceChildren(dire({ alto: `${n}? Il mio è più alto.`, basso: `${n}? Il mio è più basso.`, gia: `${n} l'hai già detto.`, fuori: "Deve stare tra 1 e 100." }[s.esito])); mostra(); return; }
-        finita = true; const q = s.prove.length, nuovo = await segna("numero", q); if (mio !== giro) return; fra.textContent = ""; dis.textContent = s.segreto; tast.remove(); prove.textContent = ""; msg.replaceChildren(dire(`Trovato in ${q} ${q === 1 ? "tentativo" : "tentativi"}!${nuovo ? " È il tuo record." : ""}`, "ok"), finali("numero")); return;
+        finita = true; const q = s.prove.length, nuovo = await segna("numero", q); if (mio !== giro) return; fra.textContent = ""; dis.textContent = s.segreto; tast.remove(); prove.textContent = ""; msg.replaceChildren(...festa(nuovo), dire(`Trovato in ${q} ${q === 1 ? "tentativo" : "tentativi"}!${nuovo ? " È il tuo record." : ""}`, "ok"), finali("numero")); return;
       }
       mostra();
     }
@@ -62,7 +65,7 @@ export function creaPartite({ el, bott, attivita, premia, scena, carte, ripassa,
     tempo = setInterval(async () => {   // se il telefono si blocca il tempo non corre
       const ora = performance.now(); resta -= Math.min(300, ora - prima); prima = ora; bar.style.width = Math.max(0, resta / G.SECONDI / 10) + "%"; if (resta > 0) { info.textContent = `${Math.ceil(resta / 1000)} secondi · ${giuste} ${giuste === 1 ? "giusta" : "giuste"}`; return; }
       clearInterval(tempo); finita = true; const nuovo = await segna("calcolo", giuste); if (mio !== giro) return; info.textContent = "Tempo scaduto"; dom.textContent = giuste; ris.remove(); tast.remove(); testa.remove();
-      msg.replaceChildren(dire(`${giuste === 1 ? "Un conto giusto" : giuste + " conti giusti"} in un minuto.${nuovo ? " È il tuo record!" : rec.calcolo ? ` Il record è ${rec.calcolo}.` : ""}`, giuste ? "ok" : ""), finali("calcolo"));
+      msg.replaceChildren(...festa(nuovo), dire(`${giuste === 1 ? "Un conto giusto" : giuste + " conti giusti"} in un minuto.${nuovo ? " È il tuo record!" : rec.calcolo ? ` Il record è ${rec.calcolo}.` : ""}`, giuste ? "ok" : ""), finali("calcolo"));
     }, 100);
     tasto = (k) => premi(k === "Enter" ? "OK" : k === "Backspace" ? "⌫" : k); mostra();
   }
@@ -87,7 +90,7 @@ export function creaPartite({ el, bott, attivita, premia, scena, carte, ripassa,
     tempo = setInterval(async () => {
       const ora = performance.now(); if (!fermo) resta -= Math.min(300, ora - prima); prima = ora; bar.style.width = Math.max(0, resta / G.SECONDI / 10) + "%"; if (resta > 0) { info.textContent = quanto(); return; } if (fermo && giusta && msg.firstChild) return;   // lascia leggere la risposta giusta
       clearInterval(tempo); finita = true; const nuovo = await segna("lampo", giuste, mazzo); if (mio !== giro) return; const r = G.scriviRecord(rec, "lampo", mazzo); testa.remove(); info.textContent = "Tempo scaduto"; dom.className = "display"; dom.textContent = giuste; scelte.remove();
-      const el1 = dire(`${giuste === 1 ? "Una risposta giusta" : giuste + " risposte giuste"} in un minuto.${nuovo ? " È il tuo record!" : r ? ` Il record è ${parseInt(r, 10)}.` : ""}`, giuste ? "ok" : ""), pezzi = [el1];
+      const el1 = dire(`${giuste === 1 ? "Una risposta giusta" : giuste + " risposte giuste"} in un minuto.${nuovo ? " È il tuo record!" : r ? ` Il record è ${parseInt(r, 10)}.` : ""}`, giuste ? "ok" : ""), pezzi = [...festa(nuovo), el1];
       if (sbagliate.length) { const u = el("ul", "lampo-errori"); sbagliate.slice(0, 8).forEach((x) => { const li = el("li"); li.append(el("span", "", x.domanda), el("b", "", x.risposta)); u.appendChild(li); }); pezzi.push(el("p", "hint", "Da ripassare"), u, bott(sbagliate.length === 1 ? "Ripassala adesso" : "Ripassale adesso", () => { d.close(); ripassa(sbagliate); }, "largo")); } pezzi.push(finali("lampo", mazzo)); msg.replaceChildren(...pezzi);
     }, 100);
     tasto = (k) => { const b = /^[1-4]$/.test(k) && tasti[+k - 1]; if (b) b.click(); }; nuova();

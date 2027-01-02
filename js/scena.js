@@ -6,6 +6,7 @@
 //  dell'Amico sono riscritti seguendo le note della grafica v4.4 e v3.6.
 // =============================================================================
 import { copreAntenna, scendeSotto, vesti } from "./sartoria.js";
+import { assonnato } from "./vivo.js";
 const $ = (id) => document.getElementById(id);
 let mood = "idle", speakLevel = 0, palette = {}, lastActive = 0;
 export function setSceneMood(m) { mood = m; lastActive = performance.now(); }
@@ -500,11 +501,12 @@ export function sizeFace() {
 }
 addEventListener("resize", sizeFace);
 if (window.ResizeObserver) new ResizeObserver(() => { if (face.clientWidth !== FW || face.clientHeight !== FH) sizeFace(); }).observe($("face"));
-// reazioni: "wow", "curious", "happy", "love" (carezza), "wake"
-const DURATE = { wow: 1500, curious: 2200, happy: 1700, love: 2400, wake: 900 };
-let reaz = null; const cuori = [];
-export function react(name) {
-  reaz = { name, t0: performance.now() }; lastActive = performance.now();
+// reazioni: "wow", "curious", "happy", "love" (carezza), "wake", "ride" (solletico), "occhiolino", "sbadiglio", "balla"
+const DURATE = { wow: 1500, curious: 2200, happy: 1700, love: 2400, wake: 900, ride: 1700, occhiolino: 1100, sbadiglio: 2600, balla: 5200 };
+let reaz = null, prossimoSbadiglio = 0; const cuori = [];
+export function react(name, lato = 1) {
+  if (name === "dorme") { reaz = null; lastActive = -1e9; return; }
+  reaz = { name, lato, t0: performance.now() }; lastActive = performance.now();
   if (name === "love") for (let i = 0; i < 6; i++) cuori.push({ x: .5 + (Math.random() - .5) * .7, t0: performance.now() + i * 170, s: .6 + Math.random() * .7 });
 }
 const sguardo = { x: 0, y: 0, tx: 0, ty: 0, fino: 0 };
@@ -521,8 +523,10 @@ function drawFace(t) {
   const light = document.body.dataset.mode === "chiaro", now = performance.now();
   if (reaz && now - reaz.t0 > DURATE[reaz.name]) reaz = null;
   const r = reaz && reaz.name, eta = reaz ? (now - reaz.t0) / DURATE[reaz.name] : 0;
-  const dorme = mood === "idle" && !r && now - lastActive > 90000;   // dopo 90 secondi si appisola
+  const sera = assonnato(new Date()), dorme = mood === "idle" && !r && now - lastActive > (sera ? 40000 : 90000);   // dopo un po' si appisola, la sera prima
+  if (sera && !dorme && !r && mood === "idle" && now > prossimoSbadiglio) { if (prossimoSbadiglio) { const q = lastActive; react("sbadiglio"); lastActive = q; } prossimoSbadiglio = now + 14000 + Math.random() * 12000; }
   if (addormentato && !dorme && !r) react("wake");
+  const sbad = r === "sbadiglio" ? Math.sin(Math.min(1, eta * 1.15) * Math.PI) : 0, festa = r === "balla" ? Math.min(1, eta * 9, (1 - eta) * 9) : 0, batte = eta * DURATE.balla / 1000 * Math.PI * 2;   // un passo al secondo
   addormentato = dorme;
   // sguardo: segue il dito, se no si guarda in giro
   if (now > sguardo.fino) { if (mood === "think") { sguardo.tx = Math.sin(t / 900) * .5; sguardo.ty = -.6; } else if (Math.random() < .008) { sguardo.tx = (Math.random() - .5) * 1.1; sguardo.ty = (Math.random() - .5) * .6; } }
@@ -532,14 +536,14 @@ function drawFace(t) {
   // obiettivi secondo l'umore
   const parla = mood === "speak", lip = parla ? Math.max(.12, speakLevel) : 0;
   const vis = parla ? (Math.sin(t / 95) + Math.sin(t / 61 + 1)) / 2 : 0;   // visemi: bocca ora larga (e, i) ora tonda (o, u)
-  const ob = { occhi: dorme ? .05 : r === "wow" ? 1.3 : r === "happy" || r === "love" ? .5 : mood === "error" ? .7 : 1, bocca: r === "wow" ? .8 : lip, larga: r === "wow" ? .45 : parla ? .85 + vis * .35 : 1,
-    guance: r === "love" ? 1 : r === "happy" ? .7 : 0, riso: dorme ? .15 : mood === "error" ? -.8 : r === "happy" || r === "love" ? 1.4 : mood === "think" ? .2 : .8, su: r === "happy" ? Math.abs(Math.sin(eta * 9)) * (1 - eta) : 0 };
+  const ob = { occhi: dorme ? .05 : r === "wow" ? 1.3 : r === "happy" || r === "love" ? .5 : mood === "error" ? .7 : sera && mood === "idle" ? .62 : 1, bocca: r === "wow" ? .8 : r === "ride" ? .6 + .25 * Math.sin(t / 55) : sbad ? Math.max(0, sbad) * .62 : festa ? .3 + .25 * Math.sin(batte * 2) : lip, larga: r === "wow" ? .45 : sbad > .1 ? .6 : parla ? .85 + vis * .35 : 1,
+    guance: r === "love" || r === "ride" ? 1 : r === "happy" || festa || r === "occhiolino" ? .7 : 0, riso: dorme ? .15 : mood === "error" ? -.8 : ["happy", "love", "occhiolino", "ride", "balla"].includes(r) ? 1.4 : mood === "think" ? .2 : .8, su: r === "happy" ? Math.abs(Math.sin(eta * 9)) * (1 - eta) : festa ? Math.abs(Math.sin(batte)) * .8 * festa : 0 };
   for (const k in F) F[k] += (ob[k] - F[k]) * (k === "bocca" ? .4 : .16);
-  const conCappello = copreAntenna(abiti.testa), S = Math.min(W * .78, H * (conCappello ? .9 : scendeSotto(abiti.altro) ? .95 : 1.12), 430), hw = S, hh = S * .7, cx = W / 2, respiro = Math.sin(t / (dorme ? 1700 : 1100)) * S * .008;
+  const conCappello = copreAntenna(abiti.testa), S = Math.min(W * .78, H * (conCappello ? .9 : specchio || scendeSotto(abiti.altro) ? .93 : 1.12), 430), hw = S, hh = S * .7, cx = W / 2, respiro = Math.sin(t / (dorme ? 1700 : 1100)) * S * .008;
   const cy = H / 2 + S * (conCappello ? .075 : .04) + respiro - F.su * S * .07 + (dorme ? S * .03 : 0), gx = sguardo.x, gy = sguardo.y;
   if (riempi !== null) riempimento(c, cx, H / 2, Math.min(W, H) / 2, t);
   if (decoro.effetto) decora(c, cx, H / 2, Math.min(W, H * 1.25, 460) / 2, t);   // dietro la testa
-  c.save(); c.translate(cx, cy); c.rotate((r === "curious" ? Math.sin(Math.min(1, eta * 4) * 1.57) * (1 - Math.max(0, eta - .8) * 5) * .11 : 0) + gx * .025 + (mood === "error" ? Math.sin(t / 45) * .008 : 0));
+  c.save(); c.translate(cx + Math.sin(batte) * S * .05 * festa, cy); if (festa) c.scale(1 - .14 * festa, 1 - .14 * festa); c.rotate((r === "ride" ? Math.sin(t / 38) * .035 * (1 - eta) : Math.sin(batte) * .13 * festa) + (r === "curious" ? Math.sin(Math.min(1, eta * 4) * 1.57) * (1 - Math.max(0, eta - .8) * 5) * .11 : 0) + gx * .025 + (mood === "error" ? Math.sin(t / 45) * .008 : 0));
   // ombra, antenna, orecchie
   c.fillStyle = light ? "rgba(30,50,80,.13)" : "rgba(255,255,255,.05)"; c.beginPath(); c.ellipse(0, hh * .66, hw * .36, hh * .045, 0, 0, 6.2832); c.fill();
   const lampo = mood === "think" ? (Math.sin(t / 130) + 1) / 2 : mood === "speak" ? speakLevel : .25;
@@ -561,7 +565,8 @@ function drawFace(t) {
   [-1, 1].forEach((l) => {
     const x = l * S * .15, y = -hh * .07;
     if (r === "love") { cuore(c, x, y, S * (.075 + .012 * Math.sin(t / 110)), palette.acc); c.fillStyle = col; return; }
-    if (r === "happy" || dorme) { c.lineWidth = S * .026; c.beginPath(); c.arc(x, y + (dorme ? -S * .02 : S * .03), S * .05, dorme ? .25 : Math.PI + .25, dorme ? Math.PI - .25 : -.25); c.stroke(); return; }
+    if (r === "ride") { c.lineWidth = S * .026; c.lineJoin = "round"; c.beginPath(); c.moveTo(x + l * S * .045, y - S * .045); c.lineTo(x - l * S * .04, y); c.lineTo(x + l * S * .045, y + S * .045); c.stroke(); return; }   // > <
+    if (r === "happy" || dorme || festa || sbad > .45 || (r === "occhiolino" && l === reaz.lato)) { c.lineWidth = S * .026; c.beginPath(); const giu = dorme || sbad > .45; c.arc(x, y + (giu ? -S * .02 : S * .03), S * .05, giu ? .25 : Math.PI + .25, giu ? Math.PI - .25 : -.25); c.stroke(); return; }
     const w = ew * (r === "wow" ? 1.12 : 1), h = eh * ap * (r === "curious" && l > 0 ? 1.18 : 1); c.beginPath(); rr(c, x - w / 2, y - h / 2, w, h, w / 2); c.fill();
   });
   // bocca
@@ -574,6 +579,7 @@ function drawFace(t) {
   c.restore();
   // "z" di quando dorme e cuori delle carezze
   if (dorme) for (let i = 0; i < 3; i++) { const k = ((t / 3600 + i / 3) % 1); c.fillStyle = hexA(palette.acc2, Math.sin(k * Math.PI) * .8); c.font = `700 ${S * (.05 + .05 * k)}px "Bricolage Grotesque",sans-serif`; c.fillText("z", cx + S * (.36 + .1 * Math.sin(k * 5) + k * .06), cy - S * (.28 + .22 * k)); }
+  if (festa) for (let i = 0; i < 4; i++) { const k = (eta * 2.6 + i / 4) % 1, lx = cx + (i % 2 ? 1 : -1) * S * (.5 + .05 * Math.sin(k * 7 + i)), ly = cy + S * (.18 - .5 * k), q = S * .04; c.globalAlpha = Math.sin(k * Math.PI) * festa; c.fillStyle = c.strokeStyle = i % 2 ? palette.acc3 : palette.acc; c.lineWidth = q * .35; c.beginPath(); c.ellipse(lx, ly, q * .8, q * .6, -.35, 0, 6.2832); c.fill(); c.beginPath(); c.moveTo(lx + q * .65, ly); c.lineTo(lx + q * .65, ly - q * 2.4); c.quadraticCurveTo(lx + q * 1.1, ly - q * 1.7, lx + q * 1.6, ly - q * 1.5); c.stroke(); c.globalAlpha = 1; }   // note musicali
   for (let i = cuori.length - 1; i >= 0; i--) { const q = cuori[i], k = (now - q.t0) / 1700; if (k >= 1) { cuori.splice(i, 1); continue; } if (k > 0) { c.globalAlpha = 1 - k; cuore(c, W * q.x, cy - S * (.1 + .5 * k), S * .045 * q.s, palette.acc); c.globalAlpha = 1; } }
 }
 function cuore(c, x, y, s, col) { c.fillStyle = col; c.beginPath(); c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.7, y - s * .2, x - s * .8, y - s * 1.35, x, y - s * .4); c.bezierCurveTo(x + s * .8, y - s * 1.35, x + s * 1.7, y - s * .2, x, y + s); c.fill(); }
